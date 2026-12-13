@@ -1,11 +1,12 @@
 const form = document.querySelector('#new-post-form');
 
 form?.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const values = Object.fromEntries(new FormData(form));
-  const validationError = SocialClubValidation.systemPost(values);
-  const status = form.querySelector('.message') || document.createElement('p');
-  status.className = 'message';
-  if (!status.parentElement) form.appendChild(status);
-  status.textContent = validationError || 'TODO: PHP will save this post.';
+  const caption = String(new FormData(form).get('caption') || '').trim();
+  if (!caption) {
+    event.preventDefault();
+    form.querySelector('.message').textContent = 'Write something before posting.';
+  } else if (caption.length > 5000) {
+    event.preventDefault();
+    form.querySelector('.message').textContent = 'Posts must be 5000 characters or fewer.';
+  }
 });
