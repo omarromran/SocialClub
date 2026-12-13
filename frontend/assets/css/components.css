@@ -46,9 +46,17 @@
 .post-card { display: grid; gap: var(--space-4); margin-top: var(--space-5); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elevated); box-shadow: var(--shadow-sm); }
 .post-card__header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--text-secondary); font-size: var(--text-sm); }
 .post-card__header strong { color: var(--text); }
+.post-card__author { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.post-card__avatar { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border-radius: 50%; background: var(--accent-subtle); color: var(--accent); font-weight: var(--weight-bold); }
+.post-card__avatar--image { background-position: center; background-size: cover; }
 .post-card__content { margin: 0; color: var(--text); line-height: 1.7; overflow-wrap: anywhere; }
 .post-card__stats { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; color: var(--text-secondary); font-size: var(--text-sm); }
 .post-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.post-icon-button { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 40px; min-height: 40px; padding: var(--space-2); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); font: inherit; text-decoration: none; cursor: pointer; }
+.post-icon-button:hover, .post-icon-button:focus-visible { background: var(--accent-subtle); color: var(--accent); }
+.post-icon-button.is-liked { color: var(--semantic-error); }
+.post-icon-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.post-icon-button span { font-size: var(--text-sm); }
 .post-card__comments { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .logout-link { width: auto; margin-top: var(--space-8); padding-inline: var(--space-5); }
 .message, .validation { min-height: var(--space-4); margin: 0; color: var(--semantic-error); font-size: var(--text-sm); }

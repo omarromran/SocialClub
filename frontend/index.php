@@ -57,7 +57,14 @@ $posts = $postQuery->fetchAll();
           ?>
           <article class="post-card" id="post-<?= (int) $post['id'] ?>">
             <header class="post-card__header">
-              <strong><?= e($post['username']) ?></strong>
+              <div class="post-card__author">
+                <?php if (!empty($post['avatar'])): ?>
+                  <span class="post-card__avatar post-card__avatar--image" style="background-image: url('../<?= e($post['avatar']) ?>')" aria-hidden="true"></span>
+                <?php else: ?>
+                  <span class="post-card__avatar" aria-hidden="true"><?= e(strtoupper(substr($post['username'], 0, 1))) ?></span>
+                <?php endif; ?>
+                <strong><?= e($post['username']) ?></strong>
+              </div>
               <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
             </header>
             <p class="post-card__content"><?= nl2br(e($post['content'])) ?></p>
@@ -66,17 +73,23 @@ $posts = $postQuery->fetchAll();
                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                 <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
                 <input type="hidden" name="action" value="like">
-                <button class="btn btn--outline" type="submit"><?= $post['liked'] ? 'Unlike' : 'Like' ?> (<?= (int) $post['like_count'] ?>)</button>
+                <button class="post-icon-button<?= $post['liked'] ? ' is-liked' : '' ?>" type="submit" aria-label="<?= $post['liked'] ? 'Unlike' : 'Like' ?>" title="<?= $post['liked'] ? 'Unlike' : 'Like' ?>">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.4-8.8 10.2-8.8 10.2S3.2 14.1 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z"/></svg><span><?= (int) $post['like_count'] ?></span>
+                </button>
               </form>
-              <span>Comments: <?= (int) $post['comment_count'] ?></span>
+              <a class="post-icon-button" href="#comments-<?= (int) $post['id'] ?>" aria-label="View comments" title="View comments">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.2-.6L4 20l1.6-3.7A7.2 7.2 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z"/></svg><span><?= (int) $post['comment_count'] ?></span>
+              </a>
               <form method="post" action="post-actions.php">
                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                 <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
                 <input type="hidden" name="action" value="share">
-                <button class="btn btn--outline" type="submit">Share (<?= (int) $post['share_count'] ?>)</button>
+                <button class="post-icon-button" type="submit" aria-label="Share" title="Share">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.4-7.4L3 10.2 21 3Z"/><path d="m10.4 13.6 4.4-4.4"/></svg><span><?= (int) $post['share_count'] ?></span>
+                </button>
               </form>
             </div>
-            <div class="post-card__comments">
+            <div class="post-card__comments" id="comments-<?= (int) $post['id'] ?>">
               <?php foreach ($comments as $comment): ?>
                 <p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p>
               <?php endforeach; ?>

@@ -60,7 +60,15 @@ $profilePosts = $postQuery->fetchAll();
                         <?php foreach ($profilePosts as $post): ?>
                             <article class="post-card" id="post-<?= (int) $post['id'] ?>">
                                 <header class="post-card__header">
-                                <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
+                                    <div class="post-card__author">
+                                        <?php if (!empty($user['avatar'])): ?>
+                                            <span class="post-card__avatar post-card__avatar--image" style="background-image: url('../<?= e($user['avatar']) ?>')" aria-hidden="true"></span>
+                                        <?php else: ?>
+                                            <span class="post-card__avatar" aria-hidden="true"><?= e(strtoupper(substr($user['username'], 0, 1))) ?></span>
+                                        <?php endif; ?>
+                                        <strong><?= e($user['username']) ?></strong>
+                                    </div>
+                                    <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
                                 </header>
                                 <p class="post-card__content"><?= nl2br(e($post['content'])) ?></p>
                                 <p class="post-card__stats">Likes: <?= (int) $post['like_count'] ?> · Comments: <?= (int) $post['comment_count'] ?> · Shares: <?= (int) $post['share_count'] ?></p>
