@@ -1,6 +1,18 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 $user = requireLogin();
+
+$postQuery = getDB()->prepare(
+    'SELECT p.id, p.content, p.created_at,
+        (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
+        (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
+        (SELECT COUNT(*) FROM shares s WHERE s.post_id = p.id) AS share_count
+     FROM posts p
+     WHERE p.user_id = ? AND p.is_hidden = 0
+     ORDER BY p.created_at DESC'
+);
+$postQuery->execute([$user['id']]);
+$profilePosts = $postQuery->fetchAll();
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -35,10 +47,24 @@ $user = requireLogin();
                     <p class="profile-handle" id="profile-user"><?= e($user['username']) ?></p>
                     <p class="page-panel__text" id="profile-bio"><?= e($user['bio'] ?? '') ?></p>
                     <div class="profile-stats" aria-label="Profile statistics">
-                        <span><strong id="post-count">0</strong> posts</span>
+                        <span><strong id="post-count"><?= count($profilePosts) ?></strong> posts</span>
                         <button class="profile-stat" id="followers-button" type="button"><strong id="follower-count">0</strong> followers</button>
                         <button class="profile-stat" id="following-button" type="button"><strong id="following-count">0</strong> following</button>
                     </div>
+                </section>
+                <section class="feed" aria-labelledby="my-posts-title">
+                    <h2 id="my-posts-title">My posts</h2>
+                    <?php if (!$profilePosts): ?>
+                        <p class="empty-state">You have not posted anything yet.</p>
+                    <?php else: ?>
+                        <?php foreach ($profilePosts as $post): ?>
+                            <article class="page-panel" id="post-<?= (int) $post['id'] ?>">
+                                <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
+                                <p><?= nl2br(e($post['content'])) ?></p>
+                                <p>Likes: <?= (int) $post['like_count'] ?> · Comments: <?= (int) $post['comment_count'] ?> · Shares: <?= (int) $post['share_count'] ?></p>
+                            </article>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </section>
             </div>
         </main>
