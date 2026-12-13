@@ -64,7 +64,7 @@ if ($term !== '') {
                         <?php if ($users): ?>
                             <?php foreach ($users as $resultUser): ?>
                                 <article class="post-card">
-                                    <div class="post-card__header"><strong><?= e($resultUser['username']) ?></strong></div>
+                                    <div class="post-card__header"><a href="profile.php?user=<?= rawurlencode($resultUser['username']) ?>"><strong><?= e($resultUser['username']) ?></strong></a></div>
                                     <?php if ($resultUser['bio']): ?><p class="post-card__content"><?= e($resultUser['bio']) ?></p><?php endif; ?>
                                 </article>
                             <?php endforeach; ?>
