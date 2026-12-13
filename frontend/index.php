@@ -55,13 +55,13 @@ $posts = $postQuery->fetchAll();
           $commentQuery->execute([$post['id']]);
           $comments = $commentQuery->fetchAll();
           ?>
-          <article class="page-panel" id="post-<?= (int) $post['id'] ?>">
-            <header>
+          <article class="post-card" id="post-<?= (int) $post['id'] ?>">
+            <header class="post-card__header">
               <strong><?= e($post['username']) ?></strong>
               <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
             </header>
-            <p><?= nl2br(e($post['content'])) ?></p>
-            <div class="post-actions">
+            <p class="post-card__content"><?= nl2br(e($post['content'])) ?></p>
+            <div class="post-card__actions">
               <form method="post" action="post-actions.php">
                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                 <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
@@ -76,7 +76,7 @@ $posts = $postQuery->fetchAll();
                 <button class="btn btn--outline" type="submit">Share (<?= (int) $post['share_count'] ?>)</button>
               </form>
             </div>
-            <div class="post-comments">
+            <div class="post-card__comments">
               <?php foreach ($comments as $comment): ?>
                 <p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p>
               <?php endforeach; ?>

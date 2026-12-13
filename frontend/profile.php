@@ -58,10 +58,12 @@ $profilePosts = $postQuery->fetchAll();
                         <p class="empty-state">You have not posted anything yet.</p>
                     <?php else: ?>
                         <?php foreach ($profilePosts as $post): ?>
-                            <article class="page-panel" id="post-<?= (int) $post['id'] ?>">
+                            <article class="post-card" id="post-<?= (int) $post['id'] ?>">
+                                <header class="post-card__header">
                                 <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
-                                <p><?= nl2br(e($post['content'])) ?></p>
-                                <p>Likes: <?= (int) $post['like_count'] ?> · Comments: <?= (int) $post['comment_count'] ?> · Shares: <?= (int) $post['share_count'] ?></p>
+                                </header>
+                                <p class="post-card__content"><?= nl2br(e($post['content'])) ?></p>
+                                <p class="post-card__stats">Likes: <?= (int) $post['like_count'] ?> · Comments: <?= (int) $post['comment_count'] ?> · Shares: <?= (int) $post['share_count'] ?></p>
                             </article>
                         <?php endforeach; ?>
                     <?php endif; ?>

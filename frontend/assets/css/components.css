@@ -43,6 +43,13 @@
 .feed-empty { display: grid; gap: var(--space-2); }
 .feed-empty strong { color: var(--text); font-size: var(--text-lg); }
 .feed-empty .btn { width: auto; justify-self: center; margin-top: var(--space-4); padding-inline: var(--space-6); }
+.post-card { display: grid; gap: var(--space-4); margin-top: var(--space-5); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elevated); box-shadow: var(--shadow-sm); }
+.post-card__header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--text-secondary); font-size: var(--text-sm); }
+.post-card__header strong { color: var(--text); }
+.post-card__content { margin: 0; color: var(--text); line-height: 1.7; overflow-wrap: anywhere; }
+.post-card__stats { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; color: var(--text-secondary); font-size: var(--text-sm); }
+.post-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.post-card__comments { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .logout-link { width: auto; margin-top: var(--space-8); padding-inline: var(--space-5); }
 .message, .validation { min-height: var(--space-4); margin: 0; color: var(--semantic-error); font-size: var(--text-sm); }
 .message--success { color: var(--accent); }
