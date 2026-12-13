@@ -1,9 +1,12 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+$user = requireLogin();
+?>
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>const storedTheme = localStorage.getItem('socialclub-theme'); document.documentElement.dataset.theme = ['sleek-dark', 'tech-saas', 'ocean', 'mocha-gold', 'forest-crimson'].includes(storedTheme) ? storedTheme : 'tech-saas';</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
@@ -11,11 +14,11 @@
     <link rel="stylesheet" href="assets/css/base.css">
     <link rel="stylesheet" href="assets/css/components.css">
     <link rel="stylesheet" href="assets/css/layout.css">
-    <title>Settings · The Social Club</title>
+    <title>Settings Â· The Social Club</title>
 </head>
 <body>
     <div class="app-shell">
-        <!-- SHARED_NAV -->
+        <?php require __DIR__ . '/../includes/nav.php'; ?>
         <main class="app-main">
             <div class="app-main__content">
                 <section class="settings-panel" aria-labelledby="settings-title">
@@ -63,10 +66,10 @@
                     <section class="settings-section" aria-labelledby="feedback-title">
                         <div>
                             <h2 id="feedback-title">Help and feedback</h2>
-                            <p class="settings-help">We hear you. Tell us what’s working or what we could improve.</p>
+                            <p class="settings-help">We hear you. Tell us whatâ€™s working or what we could improve.</p>
                         </div>
                         <form class="settings-form" id="feedback-form">
-                            <label class="field" for="feedback-message">We hear you<textarea id="feedback-message" name="message" maxlength="2000" rows="5" placeholder="Share your thoughts with us…" required></textarea></label>
+                            <label class="field" for="feedback-message">We hear you<textarea id="feedback-message" name="message" maxlength="2000" rows="5" placeholder="Share your thoughts with usâ€¦" required></textarea></label>
                             <button class="btn settings-action" type="submit">Send feedback</button>
                             <p class="settings-status" id="feedback-status" role="status" aria-live="polite"></p>
                         </form>
@@ -77,7 +80,7 @@
                             <h2 id="account-actions-title">Account</h2>
                             <p class="settings-help">Sign out or permanently remove your account and its associated data.</p>
                         </div>
-                        <button class="btn settings-action" id="logout-button" type="button">Log out</button>
+                        <form method="post" action="logout.php" class="settings-form"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><button class="btn settings-action" type="submit">Log out</button></form>
                         <p class="settings-status" id="logout-status" role="status" aria-live="polite"></p>
                         <form class="settings-form settings-delete-form" id="delete-account-form">
                             <label class="field" for="delete-password">Confirm your password to delete your account<input id="delete-password" name="password" type="password" autocomplete="current-password" required></label>

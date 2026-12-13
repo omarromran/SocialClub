@@ -1,10 +1,13 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+$user = requireLogin();
+?>
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>const storedTheme = localStorage.getItem('socialclub-theme'); document.documentElement.dataset.theme = ['sleek-dark', 'tech-saas', 'ocean', 'mocha-gold', 'forest-crimson'].includes(storedTheme) ? storedTheme : 'tech-saas';</script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/tokens.css">
@@ -12,11 +15,11 @@
   <link rel="stylesheet" href="assets/css/components.css">
   <link rel="stylesheet" href="assets/css/layout.css">
   <link rel="stylesheet" href="assets/css/messages.css">
-  <title>Messages · The Social Club</title>
+  <title>Messages Â· The Social Club</title>
 </head>
 <body>
   <div class="app-shell">
-    <!-- SHARED_NAV -->
+    <?php require __DIR__ . '/../includes/nav.php'; ?>
     <main class="app-main">
       <div class="app-main__content app-main__content--messages">
         <div class="dm-shell" id="dm-shell">
@@ -93,7 +96,7 @@
     <section class="profile-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="new-message-modal-title">
       <div class="profile-modal__header">
         <h2 id="new-message-modal-title">New message</h2>
-        <button class="profile-modal__close" id="modal-close-btn" type="button" aria-label="Close">×</button>
+        <button class="profile-modal__close" id="modal-close-btn" type="button" aria-label="Close">Ã—</button>
       </div>
       <div class="dm-modal-search">
         <div class="dm-search-input-wrap">

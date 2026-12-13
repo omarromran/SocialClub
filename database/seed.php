@@ -1,4 +1,9 @@
 <?php
+if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
+    http_response_code(403);
+    exit('Seed is available only from localhost.');
+}
+
 require_once __DIR__ . '/../config/db.php';
 
 $db = getDB();
@@ -23,8 +28,7 @@ try {
     $db->beginTransaction();
 
     $featureInsert = $db->prepare(
-        'INSERT INTO features (name, is_enabled) VALUES (?, ?) '
-        . 'ON DUPLICATE KEY UPDATE is_enabled = VALUES(is_enabled)'
+        'INSERT IGNORE INTO features (name, is_enabled) VALUES (?, ?)'
     );
     foreach ($features as $feature) {
         $featureInsert->execute([$feature, 1]);

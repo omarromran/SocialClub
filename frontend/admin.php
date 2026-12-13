@@ -1,3 +1,7 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+$user = requireAdmin();
+?>
 <!doctype html>
 <html lang="en" dir="ltr" data-theme="tech-saas">
 <head>
@@ -11,12 +15,12 @@
   <link rel="stylesheet" href="assets/css/components.css">
   <link rel="stylesheet" href="assets/css/layout.css">
   <link rel="stylesheet" href="assets/css/admin.css">
-  <title>Admin · The Social Club</title>
+  <title>Admin Â· The Social Club</title>
 </head>
 <body>
   <div class="admin">
     <aside class="admin-side">
-      <a class="app-brand admin-logo" href="/">The Social Club</a>
+      <a class="app-brand admin-logo" href="index.php">The Social Club</a>
       <nav class="admin-nav" aria-label="Admin sections">
         <a href="#users">Manage users</a>
         <a href="#content">Moderate content</a>
@@ -24,7 +28,7 @@
         <a href="#trends">Analyze trends</a>
         <a href="#notice">System post</a>
       </nav>
-      <div class="admin-side__foot"><a href="/login">Log out</a></div>
+      <div class="admin-side__foot"><form method="post" action="logout.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><button class="btn" type="submit">Log out</button></form></div>
     </aside>
 
     <main class="admin-main">
@@ -95,9 +99,9 @@
         <h2>Analyze trends</h2>
         <p class="lede">Quick numbers on engagement, plus the posts people are actually reacting to.</p>
         <div class="stats">
-          <div class="stat"><strong>—</strong><span>Users</span></div>
-          <div class="stat"><strong>—</strong><span>Posts</span></div>
-          <div class="stat"><strong>—</strong><span>Engagement</span></div>
+          <div class="stat"><strong>â€”</strong><span>Users</span></div>
+          <div class="stat"><strong>â€”</strong><span>Posts</span></div>
+          <div class="stat"><strong>â€”</strong><span>Engagement</span></div>
         </div>
         <div class="toolbar"><h2>Popular content</h2><button class="chip" type="button" disabled>Download report</button></div>
         <ol class="rank"><li>Trend data is not loaded.</li></ol>
@@ -107,7 +111,7 @@
         <h2>System post</h2>
         <p class="lede">If people cannot log in or post, publish a site-wide notice from here. It is saved as a system post.</p>
         <form class="notice-form" action="#notice" method="get">
-          <label class="field">Notice<textarea name="caption" maxlength="500" required placeholder="We're fixing login issues. Hang tight — your posts are safe."></textarea></label>
+          <label class="field">Notice<textarea name="caption" maxlength="500" required placeholder="We're fixing login issues. Hang tight â€” your posts are safe."></textarea></label>
           <label class="field">Optional image<input type="file" name="image" accept="image/*"></label>
           <button class="btn" type="submit" disabled>Publish notice</button>
         </form>
