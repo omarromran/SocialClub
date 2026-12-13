@@ -48,11 +48,11 @@ $profilePosts = $postQuery->fetchAll();
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/tokens.css">
-    <link rel="stylesheet" href="assets/css/base.css">
-    <link rel="stylesheet" href="assets/css/components.css">
-    <link rel="stylesheet" href="assets/css/layout.css">
-    <link rel="stylesheet" href="assets/css/profile.css">
+    <link rel="stylesheet" href="assets/css/tokens.css?v=3">
+    <link rel="stylesheet" href="assets/css/base.css?v=3">
+    <link rel="stylesheet" href="assets/css/components.css?v=3">
+    <link rel="stylesheet" href="assets/css/layout.css?v=3">
+    <link rel="stylesheet" href="assets/css/profile.css?v=3">
     <title>Profile · The Social Club</title>
 </head>
 <body>
@@ -94,19 +94,24 @@ $profilePosts = $postQuery->fetchAll();
                         <p class="empty-state">This user has not posted anything yet.</p>
                     <?php else: ?>
                         <?php foreach ($profilePosts as $post): ?>
+                            <?php
+                            $commentQuery = getDB()->prepare('SELECT c.content, u.username FROM comments c INNER JOIN users u ON u.id = c.user_id WHERE c.post_id = ? ORDER BY c.created_at ASC');
+                            $commentQuery->execute([$post['id']]);
+                            $comments = $commentQuery->fetchAll();
+                            ?>
                             <article class="post-card" id="post-<?= (int) $post['id'] ?>">
                                 <header class="post-card__header">
-                                    <div class="post-card__author">
+                                    <a class="post-card__author-link" href="profile.php?user=<?= rawurlencode($profileUser['username']) ?>">
                                         <?php if (!empty($profileUser['avatar'])): ?>
                                             <span class="post-card__avatar post-card__avatar--image" style="background-image: url('../<?= e($profileUser['avatar']) ?>')" aria-hidden="true"></span>
                                         <?php else: ?>
                                             <span class="post-card__avatar" aria-hidden="true"><?= e(strtoupper(substr($profileUser['username'], 0, 1))) ?></span>
                                         <?php endif; ?>
                                         <strong><?= e($profileUser['username']) ?></strong>
-                                    </div>
+                                    </a>
                                     <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
                                 </header>
-                                <p class="post-card__content"><?= nl2br(e($post['content'])) ?></p>
+                                <a class="post-card__content-link" href="profile.php?user=<?= rawurlencode($profileUser['username']) ?>"><p class="post-card__content"><?= nl2br(e($post['content'])) ?></p></a>
                                 <div class="post-card__actions">
                                     <form method="post" action="post-actions.php">
                                         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
@@ -116,17 +121,16 @@ $profilePosts = $postQuery->fetchAll();
                                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.4-8.8 10.2-8.8 10.2S3.2 14.1 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z"/></svg><span><?= (int) $post['like_count'] ?></span>
                                         </button>
                                     </form>
-                                    <a class="post-icon-button" href="#post-<?= (int) $post['id'] ?>" aria-label="View comments" title="View comments">
+                                    <button class="post-icon-button comment-toggle" type="button" aria-controls="comments-<?= (int) $post['id'] ?>" aria-expanded="false" aria-label="View comments" title="View comments">
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.2-.6L4 20l1.6-3.7A7.2 7.2 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z"/></svg><span><?= (int) $post['comment_count'] ?></span>
+                                    </button>
+                                    <a class="post-icon-button" href="messages.php?share_post=<?= (int) $post['id'] ?>" aria-label="Share to messages" title="Share to messages">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.4-7.4L3 10.2 21 3Z"/><path d="m10.4 13.6 4.4-4.4"/></svg><span><?= (int) $post['share_count'] ?></span>
                                     </a>
-                                    <form method="post" action="post-actions.php">
-                                        <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
-                                        <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
-                                        <input type="hidden" name="action" value="share">
-                                        <button class="post-icon-button" type="submit" aria-label="Share" title="Share">
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.4-7.4L3 10.2 21 3Z"/><path d="m10.4 13.6 4.4-4.4"/></svg><span><?= (int) $post['share_count'] ?></span>
-                                        </button>
-                                    </form>
+                                </div>
+                                <div class="post-card__comments" id="comments-<?= (int) $post['id'] ?>" hidden>
+                                    <?php foreach ($comments as $comment): ?><p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p><?php endforeach; ?>
+                                    <form method="post" action="post-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>"><input type="hidden" name="action" value="comment"><label class="field">Add a comment<input name="comment" maxlength="500" required></label><button class="btn" type="submit">Comment</button></form>
                                 </div>
                             </article>
                         <?php endforeach; ?>
@@ -147,6 +151,6 @@ $profilePosts = $postQuery->fetchAll();
         </section>
     </div>
     <script src="theme.js"></script>
-    <script src="profile.js"></script>
+    <script src="post-interactions.js?v=1"></script><script src="profile.js"></script>
 </body>
 </html>
