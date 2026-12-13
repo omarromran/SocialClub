@@ -47,6 +47,7 @@ if ($term !== '') {
     <link rel="stylesheet" href="assets/css/base.css">
     <link rel="stylesheet" href="assets/css/components.css">
     <link rel="stylesheet" href="assets/css/layout.css">
+    <link rel="stylesheet" href="assets/css/search.css">
     <title>Search · The Social Club</title>
 </head>
 <body>
@@ -67,19 +68,21 @@ if ($term !== '') {
                         <h2>People</h2>
                         <?php if ($users): ?>
                             <?php foreach ($users as $resultUser): ?>
-                                <article class="post-card">
-                                    <header class="post-card__header">
-                                        <a class="post-card__author" href="profile.php?user=<?= rawurlencode($resultUser['username']) ?>">
+                                <a class="search-user-card" href="profile.php?user=<?= rawurlencode($resultUser['username']) ?>">
+                                    <article class="post-card">
+                                        <header class="post-card__header">
+                                            <span class="post-card__author">
                                             <?php if (!empty($resultUser['avatar'])): ?>
                                                 <span class="post-card__avatar post-card__avatar--image" style="background-image: url('../<?= e($resultUser['avatar']) ?>')" aria-hidden="true"></span>
                                             <?php else: ?>
                                                 <span class="post-card__avatar" aria-hidden="true"><?= e(strtoupper(substr($resultUser['username'], 0, 1))) ?></span>
                                             <?php endif; ?>
                                             <strong><?= e($resultUser['username']) ?></strong>
-                                        </a>
-                                    </header>
-                                    <?php if (!empty($resultUser['bio'])): ?><p class="post-card__content"><?= e($resultUser['bio']) ?></p><?php endif; ?>
-                                </article>
+                                            </span>
+                                        </header>
+                                        <?php if (!empty($resultUser['bio'])): ?><p class="post-card__content"><?= e($resultUser['bio']) ?></p><?php endif; ?>
+                                    </article>
+                                </a>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <p class="empty-state">No matching usernames.</p>

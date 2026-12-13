@@ -1,0 +1,10 @@
+.search-user-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.search-user-card:focus-visible .post-card,
+.search-user-card:hover .post-card {
+  border-color: var(--accent);
+}
