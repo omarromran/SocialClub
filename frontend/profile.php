@@ -31,12 +31,13 @@ $postQuery = getDB()->prepare(
     'SELECT p.id, p.content, p.created_at,
         (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
         (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
-        (SELECT COUNT(*) FROM shares s WHERE s.post_id = p.id) AS share_count
+        (SELECT COUNT(*) FROM shares s WHERE s.post_id = p.id) AS share_count,
+        EXISTS(SELECT 1 FROM likes own_l WHERE own_l.post_id = p.id AND own_l.user_id = ?) AS liked
      FROM posts p
      WHERE p.user_id = ? AND p.is_hidden = 0
      ORDER BY p.created_at DESC'
 );
-$postQuery->execute([$profileUser['id']]);
+$postQuery->execute([$user['id'], $profileUser['id']]);
 $profilePosts = $postQuery->fetchAll();
 ?>
 <!doctype html>
@@ -51,6 +52,7 @@ $profilePosts = $postQuery->fetchAll();
     <link rel="stylesheet" href="assets/css/base.css">
     <link rel="stylesheet" href="assets/css/components.css">
     <link rel="stylesheet" href="assets/css/layout.css">
+    <link rel="stylesheet" href="assets/css/profile.css">
     <title>Profile · The Social Club</title>
 </head>
 <body>
@@ -86,7 +88,7 @@ $profilePosts = $postQuery->fetchAll();
                         <button class="profile-stat" id="following-button" type="button"><strong id="following-count"><?= $followingCount ?></strong> following</button>
                     </div>
                 </section>
-                <section class="feed" aria-labelledby="my-posts-title">
+                <section class="feed profile-posts" aria-labelledby="my-posts-title">
                     <h2 id="my-posts-title"><?= $isOwnProfile ? 'My posts' : e($profileUser['username']) . '’s posts' ?></h2>
                     <?php if (!$profilePosts): ?>
                         <p class="empty-state">This user has not posted anything yet.</p>
@@ -105,7 +107,27 @@ $profilePosts = $postQuery->fetchAll();
                                     <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
                                 </header>
                                 <p class="post-card__content"><?= nl2br(e($post['content'])) ?></p>
-                                <p class="post-card__stats">Likes: <?= (int) $post['like_count'] ?> · Comments: <?= (int) $post['comment_count'] ?> · Shares: <?= (int) $post['share_count'] ?></p>
+                                <div class="post-card__actions">
+                                    <form method="post" action="post-actions.php">
+                                        <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+                                        <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
+                                        <input type="hidden" name="action" value="like">
+                                        <button class="post-icon-button<?= $post['liked'] ? ' is-liked' : '' ?>" type="submit" aria-label="<?= $post['liked'] ? 'Unlike' : 'Like' ?>" title="<?= $post['liked'] ? 'Unlike' : 'Like' ?>">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.4-8.8 10.2-8.8 10.2S3.2 14.1 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z"/></svg><span><?= (int) $post['like_count'] ?></span>
+                                        </button>
+                                    </form>
+                                    <a class="post-icon-button" href="#post-<?= (int) $post['id'] ?>" aria-label="View comments" title="View comments">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.2-.6L4 20l1.6-3.7A7.2 7.2 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z"/></svg><span><?= (int) $post['comment_count'] ?></span>
+                                    </a>
+                                    <form method="post" action="post-actions.php">
+                                        <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+                                        <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
+                                        <input type="hidden" name="action" value="share">
+                                        <button class="post-icon-button" type="submit" aria-label="Share" title="Share">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.4-7.4L3 10.2 21 3Z"/><path d="m10.4 13.6 4.4-4.4"/></svg><span><?= (int) $post['share_count'] ?></span>
+                                        </button>
+                                    </form>
+                                </div>
                             </article>
                         <?php endforeach; ?>
                     <?php endif; ?>
