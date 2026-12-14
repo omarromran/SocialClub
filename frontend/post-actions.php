@@ -15,9 +15,10 @@ if (!$postId || !in_array($action, ['like', 'comment', 'share'], true)) {
 }
 
 $db = getDB();
-$postQuery = $db->prepare('SELECT id FROM posts WHERE id = ? LIMIT 1');
+$postQuery = $db->prepare('SELECT id, user_id FROM posts WHERE id = ? LIMIT 1');
 $postQuery->execute([$postId]);
-if (!$postQuery->fetch()) {
+$post = $postQuery->fetch();
+if (!$post) {
     http_response_code(404);
     exit('Post not found.');
 }
@@ -31,6 +32,10 @@ if ($action === 'like') {
     } else {
         $insert = $db->prepare('INSERT INTO likes (user_id, post_id) VALUES (?, ?)');
         $insert->execute([$user['id'], $postId]);
+        if ((int) $post['user_id'] !== (int) $user['id']) {
+            $notification = $db->prepare('INSERT INTO notifications (user_id, type, from_user_id, post_id) VALUES (?, ?, ?, ?)');
+            $notification->execute([$post['user_id'], 'like', $user['id'], $postId]);
+        }
     }
 }
 
@@ -42,6 +47,10 @@ if ($action === 'comment') {
     }
     $insert = $db->prepare('INSERT INTO comments (user_id, post_id, content) VALUES (?, ?, ?)');
     $insert->execute([$user['id'], $postId, $comment]);
+    if ((int) $post['user_id'] !== (int) $user['id']) {
+        $notification = $db->prepare('INSERT INTO notifications (user_id, type, from_user_id, post_id) VALUES (?, ?, ?, ?)');
+        $notification->execute([$post['user_id'], 'comment', $user['id'], $postId]);
+    }
 }
 
 if ($action === 'share') {
@@ -49,4 +58,8 @@ if ($action === 'share') {
     $insert->execute([$user['id'], $postId]);
 }
 
+$returnTo = $_POST['return_to'] ?? '';
+if (preg_match('/^post\\.php\\?id=\\d+$/', $returnTo)) {
+    redirect($returnTo);
+}
 redirect('index.php#post-' . $postId);

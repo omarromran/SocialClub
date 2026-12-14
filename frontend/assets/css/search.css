@@ -8,3 +8,6 @@
 .search-user-card:hover .post-card {
   border-color: var(--accent);
 }
+
+.search-user-card .post-card { margin-top: var(--space-3); }
+.search-user-card .post-card__header { display: block; }

@@ -26,6 +26,10 @@ if (!$target) {
 if ($action === 'follow') {
     $follow = $db->prepare('INSERT IGNORE INTO follows (follower_id, following_id, status) VALUES (?, ?, ?)');
     $follow->execute([$user['id'], $targetId, 'accepted']);
+    if ($follow->rowCount() > 0) {
+        $notification = $db->prepare('INSERT INTO notifications (user_id, type, from_user_id) VALUES (?, ?, ?)');
+        $notification->execute([$targetId, 'follow', $user['id']]);
+    }
 } else {
     $unfollow = $db->prepare('DELETE FROM follows WHERE follower_id = ? AND following_id = ?');
     $unfollow->execute([$user['id'], $targetId]);

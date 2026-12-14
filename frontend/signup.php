@@ -49,11 +49,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/tokens.css"><link rel="stylesheet" href="assets/css/base.css"><link rel="stylesheet" href="assets/css/components.css">
-  <title>Sign up Â· The Social Club</title>
+  <title>Sign up · The Social Club</title>
 </head>
 <body>
   <main class="auth-shell"><section class="auth-card" aria-labelledby="page-title">
-    <div class="auth-header"><a class="wordmark" href="../index.php">The Social Club</a><button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle theme">â—</button></div>
+    <div class="auth-header"><a class="wordmark" href="../index.php">The Social Club</a><button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle theme">◐</button></div>
     <h1 id="page-title">Create account</h1>
     <form class="auth-form" id="signup-form" method="post" action="signup.php">
       <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">

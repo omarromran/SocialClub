@@ -1,0 +1,17 @@
+.single-post-page { width: min(100%, 760px); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-12); }
+.post-page-back { display: inline-flex; margin-bottom: var(--space-5); color: var(--text-secondary); font-size: var(--text-sm); font-weight: var(--weight-bold); text-decoration: none; }
+.post-page-back:hover { color: var(--accent); }
+.single-post-card { padding: clamp(var(--space-5), 5vw, var(--space-8)); border: 1px solid var(--border); border-radius: 22px; background: var(--bg-elevated); box-shadow: var(--shadow-md); }
+.single-post-card .post-card__author-link > span:last-child { display: grid; gap: 3px; }
+.single-post-card .post-card__author-link small { color: var(--text-secondary); font-size: var(--text-xs); }
+.single-post-card__content { margin: var(--space-8) 0; color: var(--text); font-size: clamp(1.25rem, 2.5vw, 1.65rem); line-height: 1.55; white-space: normal; overflow-wrap: anywhere; }
+.single-post-card .post-card__actions { padding-top: var(--space-5); }
+.single-post-comments { display: grid; gap: var(--space-4); margin-top: var(--space-8); }
+.single-post-comments h2 { display: flex; align-items: baseline; gap: var(--space-2); margin: 0; font-family: var(--font-display); font-size: var(--text-lg); }
+.single-post-comments h2 span { color: var(--text-secondary); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: var(--weight-regular); }
+.single-comment { padding: var(--space-4) 0; border-bottom: 1px solid var(--border); }
+.single-comment strong { color: var(--text); font-size: var(--text-sm); }
+.single-comment p { margin: var(--space-2) 0 0; color: var(--text-secondary); line-height: 1.55; }
+.single-comment-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3); margin-top: var(--space-3); }
+.single-comment-form .btn { width: auto; padding-inline: var(--space-5); }
+@media (max-width: 700px) { .single-post-page { padding-inline: var(--space-4); } .single-comment-form { grid-template-columns: 1fr; } .single-comment-form .btn { width: 100%; } }

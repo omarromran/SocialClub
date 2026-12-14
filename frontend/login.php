@@ -41,12 +41,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <link rel="stylesheet" href="assets/css/tokens.css">
   <link rel="stylesheet" href="assets/css/base.css">
   <link rel="stylesheet" href="assets/css/components.css">
-  <title>Log in Â· The Social Club</title>
+  <title>Log in · The Social Club</title>
 </head>
 <body>
   <main class="auth-shell">
     <section class="auth-card" aria-labelledby="page-title">
-      <div class="auth-header"><a class="wordmark" href="../index.php">The Social Club</a><button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle theme">â—</button></div>
+      <div class="auth-header"><a class="wordmark" href="../index.php">The Social Club</a><button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle theme">◐</button></div>
       <h1 id="page-title">Log in</h1>
       <form class="auth-form" id="login-form" method="post" action="login.php">
         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">

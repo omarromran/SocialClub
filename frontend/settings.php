@@ -14,7 +14,7 @@ $user = requireLogin();
     <link rel="stylesheet" href="assets/css/base.css">
     <link rel="stylesheet" href="assets/css/components.css">
     <link rel="stylesheet" href="assets/css/layout.css">
-    <title>Settings Â· The Social Club</title>
+    <title>Settings · The Social Club</title>
 </head>
 <body>
     <div class="app-shell">
@@ -66,10 +66,10 @@ $user = requireLogin();
                     <section class="settings-section" aria-labelledby="feedback-title">
                         <div>
                             <h2 id="feedback-title">Help and feedback</h2>
-                            <p class="settings-help">We hear you. Tell us whatâ€™s working or what we could improve.</p>
+                            <p class="settings-help">We hear you. Tell us what’s working or what we could improve.</p>
                         </div>
                         <form class="settings-form" id="feedback-form">
-                            <label class="field" for="feedback-message">We hear you<textarea id="feedback-message" name="message" maxlength="2000" rows="5" placeholder="Share your thoughts with usâ€¦" required></textarea></label>
+                            <label class="field" for="feedback-message">We hear you<textarea id="feedback-message" name="message" maxlength="2000" rows="5" placeholder="Share your thoughts with us…" required></textarea></label>
                             <button class="btn settings-action" type="submit">Send feedback</button>
                             <p class="settings-status" id="feedback-status" role="status" aria-live="polite"></p>
                         </form>

@@ -1,5 +1,3 @@
 .profile-posts {
-  max-height: 720px;
-  overflow-y: auto;
-  padding-inline-end: var(--space-2);
+  padding-block-end: var(--space-4);
 }

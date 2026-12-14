@@ -15,7 +15,7 @@ $user = requireAdmin();
   <link rel="stylesheet" href="assets/css/components.css">
   <link rel="stylesheet" href="assets/css/layout.css">
   <link rel="stylesheet" href="assets/css/admin.css">
-  <title>Admin Â· The Social Club</title>
+  <title>Admin · The Social Club</title>
 </head>
 <body>
   <div class="admin">
@@ -99,9 +99,9 @@ $user = requireAdmin();
         <h2>Analyze trends</h2>
         <p class="lede">Quick numbers on engagement, plus the posts people are actually reacting to.</p>
         <div class="stats">
-          <div class="stat"><strong>â€”</strong><span>Users</span></div>
-          <div class="stat"><strong>â€”</strong><span>Posts</span></div>
-          <div class="stat"><strong>â€”</strong><span>Engagement</span></div>
+          <div class="stat"><strong>—</strong><span>Users</span></div>
+          <div class="stat"><strong>—</strong><span>Posts</span></div>
+          <div class="stat"><strong>—</strong><span>Engagement</span></div>
         </div>
         <div class="toolbar"><h2>Popular content</h2><button class="chip" type="button" disabled>Download report</button></div>
         <ol class="rank"><li>Trend data is not loaded.</li></ol>
@@ -111,7 +111,7 @@ $user = requireAdmin();
         <h2>System post</h2>
         <p class="lede">If people cannot log in or post, publish a site-wide notice from here. It is saved as a system post.</p>
         <form class="notice-form" action="#notice" method="get">
-          <label class="field">Notice<textarea name="caption" maxlength="500" required placeholder="We're fixing login issues. Hang tight â€” your posts are safe."></textarea></label>
+          <label class="field">Notice<textarea name="caption" maxlength="500" required placeholder="We're fixing login issues. Hang tight — your posts are safe."></textarea></label>
           <label class="field">Optional image<input type="file" name="image" accept="image/*"></label>
           <button class="btn" type="submit" disabled>Publish notice</button>
         </form>
