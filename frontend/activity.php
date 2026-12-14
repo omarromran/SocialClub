@@ -80,7 +80,7 @@ $markRead->execute([$user['id']]);
               <?php foreach ($notifications as $notification): ?>
                 <article class="activity-item">
                   <div class="activity-avatar">
-                    <?php if (!empty($notification['actor_avatar'])): ?><img src="<?= e($notification['actor_avatar']) ?>" alt="">
+                    <?php if (!empty($notification['actor_avatar'])): ?><img src="../<?= e($notification['actor_avatar']) ?>" alt="<?= e($notification['actor_username']) ?>">
                     <?php else: ?><?= e(strtoupper(substr($notification['actor_username'], 0, 1))) ?><?php endif; ?>
                   </div>
                   <div class="activity-content">
