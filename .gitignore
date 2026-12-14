@@ -5,3 +5,9 @@ generated/
 .env.local
 .DS_Store
 
+uploads/*
+!uploads/.gitkeep
+!uploads/avatars/
+uploads/avatars/*
+!uploads/avatars/.gitkeep
+

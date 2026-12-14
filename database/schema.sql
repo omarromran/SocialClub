@@ -1,142 +1,137 @@
--- SocialClub PostgreSQL schema.
--- Passwords are stored as bcrypt/Argon2 hashes in password_hash, never plaintext.
+CREATE DATABASE IF NOT EXISTS socialclub
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE socialclub;
 
-CREATE TABLE IF NOT EXISTS users (
-  id BIGSERIAL PRIMARY KEY,
-  display_name VARCHAR(80) NOT NULL,
-  username VARCHAR(50) NOT NULL UNIQUE,
-  email VARCHAR(255) NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  bio TEXT,
-  profile_photo_url TEXT,
-  is_private BOOLEAN NOT NULL DEFAULT FALSE,
-  "isAdmin" BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) UNIQUE NOT NULL,
+  email VARCHAR(100) UNIQUE NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('user','admin') DEFAULT 'user',
+  status ENUM('active','suspended') DEFAULT 'active',
+  bio VARCHAR(255),
+  avatar VARCHAR(255),
+  is_private TINYINT(1) DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(80);
-UPDATE users SET display_name = username WHERE display_name IS NULL;
-ALTER TABLE users ALTER COLUMN display_name SET NOT NULL;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_photo_url TEXT;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS is_private BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS "isAdmin" BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
-
-CREATE TABLE IF NOT EXISTS admins (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE
+CREATE TABLE posts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  content TEXT,
+  media_url VARCHAR(255),
+  media_type ENUM('none','image','video') DEFAULT 'none',
+  link_url VARCHAR(255),
+  is_hidden TINYINT(1) DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_posts_created (created_at),
+  INDEX idx_posts_user (user_id)
 );
 
-CREATE TABLE IF NOT EXISTS posts (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  caption TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE follows (
+  follower_id INT NOT NULL,
+  following_id INT NOT NULL,
+  status ENUM('pending','accepted') DEFAULT 'accepted',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (follower_id, following_id),
+  FOREIGN KEY (follower_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (following_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_follows_following (following_id)
 );
 
-CREATE TABLE IF NOT EXISTS likes (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (user_id, post_id)
+CREATE TABLE likes (
+  user_id INT NOT NULL,
+  post_id INT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, post_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+  INDEX idx_likes_post (post_id)
 );
 
-CREATE TABLE IF NOT EXISTS comments (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+CREATE TABLE comments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  post_id INT NOT NULL,
+  content VARCHAR(500) NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+  INDEX idx_comments_post (post_id)
+);
+
+CREATE TABLE shares (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  post_id INT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+  INDEX idx_shares_post (post_id)
+);
+
+CREATE TABLE messages (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  sender_id INT NOT NULL,
+  receiver_id INT NOT NULL,
   content TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  is_read TINYINT(1) DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_messages_pair (sender_id, receiver_id, created_at)
 );
 
-CREATE TABLE IF NOT EXISTS shares (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE notifications (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  type ENUM('like','comment','follow','request','message') NOT NULL,
+  from_user_id INT,
+  post_id INT,
+  is_read TINYINT(1) DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_notif_user (user_id, is_read)
 );
 
-CREATE TABLE IF NOT EXISTS follows (
-  id BIGSERIAL PRIMARY KEY,
-  follower_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  following_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (follower_id, following_id),
-  CHECK (follower_id <> following_id)
+CREATE TABLE searches (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  term VARCHAR(100) NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_searches_user (user_id, created_at)
 );
 
-CREATE TABLE IF NOT EXISTS sessions (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  token_id UUID NOT NULL UNIQUE,
-  expires_at TIMESTAMPTZ NOT NULL,
-  revoked_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE user_interests (
+  user_id INT NOT NULL,
+  interest VARCHAR(50) NOT NULL,
+  PRIMARY KEY (user_id, interest),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS feedback (
-  id BIGSERIAL PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  message VARCHAR(2000) NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE features (
+  name VARCHAR(50) PRIMARY KEY,
+  is_enabled TINYINT(1) DEFAULT 1
 );
 
-CREATE TABLE IF NOT EXISTS direct_messages (
-  id BIGSERIAL PRIMARY KEY,
-  sender_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  recipient_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  content VARCHAR(2000) NOT NULL,
-  is_read BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE reports (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  reporter_id INT NOT NULL,
+  post_id INT NOT NULL,
+  reason VARCHAR(255),
+  status ENUM('open','resolved') DEFAULT 'open',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
 );
 
--- updated_at is maintained by the database whenever a user changes.
-CREATE OR REPLACE FUNCTION set_updated_at()
-RETURNS TRIGGER AS $$
-BEGIN
-  NEW.updated_at = NOW();
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-DROP TRIGGER IF EXISTS users_set_updated_at ON users;
-CREATE TRIGGER users_set_updated_at
-BEFORE UPDATE ON users
-FOR EACH ROW
-EXECUTE FUNCTION set_updated_at();
-
--- Unique constraints already index users.username, users.email, admins.user_id,
--- and likes(user_id, post_id), so no duplicate indexes are added for them.
-CREATE INDEX IF NOT EXISTS posts_user_created_idx
-  ON posts (user_id, created_at DESC);
-
-CREATE INDEX IF NOT EXISTS likes_post_idx
-  ON likes (post_id);
-
-CREATE INDEX IF NOT EXISTS comments_post_created_idx
-  ON comments (post_id, created_at ASC);
-
-CREATE INDEX IF NOT EXISTS shares_post_idx
-  ON shares (post_id);
-
-CREATE INDEX IF NOT EXISTS follows_following_idx
-  ON follows (following_id);
-
-CREATE INDEX IF NOT EXISTS sessions_active_token_idx
-  ON sessions (token_id, expires_at)
-  WHERE revoked_at IS NULL;
-
-CREATE INDEX IF NOT EXISTS feedback_user_created_idx
-  ON feedback (user_id, created_at DESC);
-
-CREATE INDEX IF NOT EXISTS direct_messages_conversation_idx
-  ON direct_messages (sender_id, recipient_id, created_at DESC);
-
-CREATE INDEX IF NOT EXISTS direct_messages_recipient_read_idx
-  ON direct_messages (recipient_id, is_read);
-
-CREATE INDEX IF NOT EXISTS direct_messages_recipient_created_idx
-  ON direct_messages (recipient_id, created_at DESC);
+INSERT INTO features (name, is_enabled) VALUES
+  ('messaging', 1),
+  ('comments', 1),
+  ('sharing', 1),
+  ('likes', 1),
+  ('video_upload', 1),
+  ('notifications', 1),
+  ('recommendations', 1);
