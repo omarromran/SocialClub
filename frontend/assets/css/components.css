@@ -61,6 +61,8 @@
 .post-icon-button.is-liked { color: var(--semantic-error); }
 .post-icon-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .post-icon-button span { font-size: var(--text-sm); }
+.post-delete-form { margin-inline-start: auto; }
+.post-icon-button--danger:hover, .post-icon-button--danger:focus-visible { background: var(--danger-subtle); color: var(--semantic-error); }
 .post-card__comments { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 .post-card__comments[hidden] { display: none; }
 .post-card__comments > p { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--bg-subtle); color: var(--text-secondary); }

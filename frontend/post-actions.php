@@ -9,18 +9,59 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf($_POST['csrf'] ?? null)
 
 $postId = filter_var($_POST['post_id'] ?? null, FILTER_VALIDATE_INT);
 $action = $_POST['action'] ?? '';
-if (!$postId || !in_array($action, ['like', 'comment', 'share'], true)) {
+if (!$postId || !in_array($action, ['like', 'comment', 'share', 'delete'], true)) {
     http_response_code(400);
     exit('Invalid post action.');
 }
 
 $db = getDB();
-$postQuery = $db->prepare('SELECT id, user_id FROM posts WHERE id = ? LIMIT 1');
+$postQuery = $db->prepare('SELECT id, user_id, media_url FROM posts WHERE id = ? LIMIT 1');
 $postQuery->execute([$postId]);
 $post = $postQuery->fetch();
 if (!$post) {
     http_response_code(404);
     exit('Post not found.');
+}
+
+function isSafePostReturnTarget(string $target, string $action): bool
+{
+    if ($target === '' || preg_match('/[\r\n\0\\\\]/', $target) || str_contains($target, '//')) {
+        return false;
+    }
+
+    $parts = parse_url($target);
+    if ($parts === false || isset($parts['scheme']) || isset($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['port']) || isset($parts['fragment'])) {
+        return false;
+    }
+
+    $path = $parts['path'] ?? '';
+    $query = $parts['query'] ?? '';
+
+    if ($path === 'index.php') {
+        return $query === '';
+    }
+
+    if ($path === 'post.php') {
+        return $action !== 'delete' && preg_match('/^id=\d+$/', $query) === 1;
+    }
+
+    if ($path === 'profile.php') {
+        if ($query === '') {
+            return true;
+        }
+        parse_str($query, $params);
+        return array_keys($params) === ['user'] && is_string($params['user']) && $params['user'] !== '';
+    }
+
+    if ($path === 'search.php') {
+        if ($query === '') {
+            return true;
+        }
+        parse_str($query, $params);
+        return array_keys($params) === ['q'] && is_string($params['q']);
+    }
+
+    return false;
 }
 
 if ($action === 'like') {
@@ -58,8 +99,41 @@ if ($action === 'share') {
     $insert->execute([$user['id'], $postId]);
 }
 
-$returnTo = $_POST['return_to'] ?? '';
-if (preg_match('/^post\\.php\\?id=\\d+$/', $returnTo)) {
+if ($action === 'delete') {
+    if (!canDeletePost($post, $user)) {
+        http_response_code(403);
+        exit('You are not allowed to delete this post.');
+    }
+
+    try {
+        $db->beginTransaction();
+
+        $deleteNotifications = $db->prepare('DELETE FROM notifications WHERE post_id = ?');
+        $deleteNotifications->execute([$postId]);
+
+        $deletePost = $db->prepare('DELETE FROM posts WHERE id = ?');
+        $deletePost->execute([$postId]);
+
+        $db->commit();
+    } catch (Throwable $error) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        http_response_code(500);
+        exit('Failed to delete post.');
+    }
+
+    if (!empty($post['media_url'])) {
+        $uploadsRoot = realpath(__DIR__ . '/../uploads');
+        $mediaPath = realpath(__DIR__ . '/../' . ltrim((string) $post['media_url'], '/'));
+        if ($uploadsRoot && $mediaPath && str_starts_with($mediaPath, $uploadsRoot . DIRECTORY_SEPARATOR) && is_file($mediaPath)) {
+            @unlink($mediaPath);
+        }
+    }
+}
+
+$returnTo = trim((string) ($_POST['return_to'] ?? ''));
+if (isSafePostReturnTarget($returnTo, $action)) {
     redirect($returnTo);
 }
-redirect('index.php#post-' . $postId);
+redirect($action === 'delete' ? 'index.php' : 'index.php#post-' . $postId);
