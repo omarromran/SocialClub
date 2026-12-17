@@ -11,7 +11,7 @@ $db = getDB();
 $action = (string) ($_POST['action'] ?? '');
 $targetId = filter_var($_POST['target_id'] ?? null, FILTER_VALIDATE_INT);
 $reason = trim((string) ($_POST['reason'] ?? ''));
-$allowed = ['suspend_user', 'unsuspend_user', 'delete_user', 'remove_post', 'restore_post', 'remove_comment', 'restore_comment'];
+$allowed = ['suspend_user', 'unsuspend_user', 'delete_user', 'remove_post', 'restore_post', 'remove_comment', 'restore_comment', 'read_feedback', 'resolve_feedback'];
 
 if (!$targetId || !in_array($action, $allowed, true)) {
     http_response_code(400);
@@ -30,7 +30,10 @@ try {
     $targetType = '';
     $logAction = $action;
 
-    if (in_array($action, ['suspend_user', 'unsuspend_user', 'delete_user'], true)) {
+    if (in_array($action, ['read_feedback', 'resolve_feedback'], true)) {
+        $targetType = 'feedback'; $query = $db->prepare('SELECT id FROM feedback WHERE id = ? LIMIT 1'); $query->execute([$targetId]); if (!$query->fetch()) throw new RuntimeException('Feedback not found.');
+        $db->prepare('UPDATE feedback SET status = ? WHERE id = ?')->execute([$action === 'resolve_feedback' ? 'resolved' : 'read', $targetId]); $message = $action === 'resolve_feedback' ? 'Feedback resolved.' : 'Feedback marked as read.';
+    } elseif (in_array($action, ['suspend_user', 'unsuspend_user', 'delete_user'], true)) {
         $query = $db->prepare('SELECT id, role, avatar, status FROM users WHERE id = ? LIMIT 1');
         $query->execute([$targetId]);
         $target = $query->fetch();

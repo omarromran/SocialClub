@@ -75,6 +75,9 @@ try {
         if ($index % 3 === 0) $shareInsert->execute([$demoUsers[($index + 3) % 5], $postId, date('Y-m-d H:i:s', strtotime('-' . $index . ' days'))]);
     }
     foreach (['community', 'demo', 'update', 'member'] as $index => $term) $searchInsert->execute([$demoUsers[$index], $term, date('Y-m-d H:i:s', strtotime('-' . $index . ' days'))]);
+    $feedbackInsert = $db->prepare('INSERT INTO feedback (user_id, category, message) VALUES (?, ?, ?)');
+    $feedbackInsert->execute([$demoUsers[0], 'suggestion', 'Add a way to pin useful community posts.']);
+    $feedbackInsert->execute([$demoUsers[1], 'bug', 'The demo feedback item is ready for review.']);
 
     $db->commit();
     echo 'Seed complete: admin user and default features created.';

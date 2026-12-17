@@ -53,10 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'priva
                         </label>
                         <p class="settings-status" id="privacy-status" role="status" aria-live="polite"></p>
 
-                        <form class="settings-form" id="password-form">
+                        <form class="settings-form" id="password-form" data-csrf="<?= e(csrfToken()) ?>" action="settings-actions.php" method="post">
                             <h3>Change password</h3>
                             <label class="field">Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
-                            <label class="field">New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+                            <label class="field">New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required><button type="button" class="chip password-toggle" data-target="newPassword">Show</button></label>
                             <label class="field">Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label>
                             <button class="btn settings-action" type="submit">Update password</button>
                             <p class="settings-status" id="password-status" role="status" aria-live="polite"></p>
@@ -83,7 +83,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'priva
                             <h2 id="feedback-title">Help and feedback</h2>
                             <p class="settings-help">We hear you. Tell us what’s working or what we could improve.</p>
                         </div>
-                        <form class="settings-form" id="feedback-form">
+                        <form class="settings-form" id="feedback-form" data-csrf="<?= e(csrfToken()) ?>" action="settings-actions.php" method="post">
+                            <label class="field">Category<select name="category"><option value="bug">Bug</option><option value="suggestion">Suggestion</option><option value="account">Account</option><option value="other">Other</option></select></label>
                             <label class="field" for="feedback-message">We hear you<textarea id="feedback-message" name="message" maxlength="2000" rows="5" placeholder="Share your thoughts with us…" required></textarea></label>
                             <button class="btn settings-action" type="submit">Send feedback</button>
                             <p class="settings-status" id="feedback-status" role="status" aria-live="polite"></p>
@@ -97,9 +98,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'priva
                         </div>
                         <form method="post" action="logout.php" class="settings-form"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><button class="btn settings-action" type="submit">Log out</button></form>
                         <p class="settings-status" id="logout-status" role="status" aria-live="polite"></p>
-                        <form class="settings-form settings-delete-form" id="delete-account-form">
+                        <form class="settings-form settings-delete-form" id="delete-account-form" data-csrf="<?= e(csrfToken()) ?>" action="settings-actions.php" method="post">
                             <label class="field" for="delete-password">Confirm your password to delete your account<input id="delete-password" name="password" type="password" autocomplete="current-password" required></label>
-                            <button class="btn settings-action btn--danger" type="submit">Delete account</button>
+                            <label class="field" for="delete-confirmation">Type DELETE to confirm<input id="delete-confirmation" name="confirmation" required></label>
+                            <button class="btn settings-action btn--danger" type="submit" disabled>Delete account</button>
                             <p class="settings-status" id="delete-status" role="status" aria-live="polite"></p>
                         </form>
                     </section>

@@ -8,6 +8,9 @@ if ($loggedInUser) {
 }
 
 $loginError = '';
+startSession();
+$loginFlash = $_SESSION['login_flash'] ?? '';
+unset($_SESSION['login_flash']);
 $identifier = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $identifier = trim($_POST['identifier'] ?? '');
@@ -52,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
         <label class="field">Username or email<input name="identifier" value="<?= e($identifier) ?>" autocomplete="username" required></label>
         <label class="field">Password<input type="password" name="password" autocomplete="current-password" required></label>
-        <p class="message" role="alert"><?= e($loginError) ?></p>
+        <p class="message" role="alert"><?= e($loginError ?: $loginFlash) ?></p>
         <button class="btn" type="submit">Log in</button>
       </form>
       <p class="helper">Need an account? <a href="signup.php">Sign up</a></p>
