@@ -135,3 +135,33 @@ function renderReportForm(string $targetType, int $targetId, string $returnTo = 
         . '<input type="hidden" name="target_type" value="' . e($targetType) . '"><input type="hidden" name="target_id" value="' . $targetId . '"><input type="hidden" name="return_to" value="' . e($returnTo) . '">'
         . '<label class="sr-only">Report reason<select name="reason"><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="hate">Hate or abuse</option><option value="other">Other</option></select></label><button class="post-icon-button" type="submit">Report</button></form>';
 }
+
+function renderPostMedia(array $post): string
+{
+    if (!empty($post['media_url']) && in_array($post['media_type'] ?? '', ['image', 'video'], true)) {
+        $relative = ltrim((string) $post['media_url'], '/');
+        if (str_starts_with($relative, 'uploads/posts/') && !str_contains($relative, '..')) {
+            $src = '../' . e($relative);
+            if ($post['media_type'] === 'image') {
+                return '<a class="post-media post-media--image" href="' . $src . '" target="_blank" rel="noopener"><img loading="lazy" src="' . $src . '" alt="' . e($post['media_alt'] ?? '') . '"></a>';
+            }
+            return '<video class="post-media post-media--video" controls preload="metadata" playsinline><source src="' . $src . '" type="' . e($post['media_mime'] ?? 'video/mp4') . '"></video>';
+        }
+    }
+    if (!empty($post['link_url']) && filter_var($post['link_url'], FILTER_VALIDATE_URL)) {
+        $scheme = strtolower((string) parse_url($post['link_url'], PHP_URL_SCHEME));
+        if (in_array($scheme, ['http', 'https'], true)) {
+            $domain = $post['link_domain'] ?: (string) parse_url($post['link_url'], PHP_URL_HOST);
+            $title = $post['link_title'] ?: $domain;
+            return '<a class="post-link-card" href="' . e($post['link_url']) . '" target="_blank" rel="noopener noreferrer nofollow ugc"><strong>' . e($title) . '</strong><span>' . e($domain) . '</span></a>';
+        }
+    }
+    return '';
+}
+
+function cleanupPostMedia(?string $mediaUrl): void
+{
+    if (!$mediaUrl) return;
+    $root = realpath(__DIR__ . '/../uploads/posts'); $path = realpath(__DIR__ . '/../' . ltrim($mediaUrl, '/'));
+    if ($root && $path && str_starts_with($path, $root . DIRECTORY_SEPARATOR) && is_file($path)) @unlink($path);
+}

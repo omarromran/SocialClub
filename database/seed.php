@@ -62,6 +62,9 @@ try {
         $postInsert->execute([$owner, 'Demo community update #' . ($i + 1), date('Y-m-d H:i:s', strtotime('-' . ($i * 2) . ' days'))]);
         $postIds[] = (int) $db->lastInsertId();
     }
+    $linkPostInsert = $db->prepare('INSERT INTO posts (user_id, content, link_url, link_title, link_domain, created_at) VALUES (?, ?, ?, ?, ?, ?)');
+    $linkPostInsert->execute([$demoUsers[0], 'A useful resource for the community.', 'https://www.php.net/docs.php', 'PHP documentation', 'www.php.net', date('Y-m-d H:i:s', strtotime('-1 day'))]);
+    $linkPostInsert->execute([$demoUsers[1], 'Read more about secure database access.', 'https://www.php.net/pdo', 'PDO documentation', 'www.php.net', date('Y-m-d H:i:s', strtotime('-2 days'))]);
     $likeInsert = $db->prepare('INSERT IGNORE INTO likes (user_id, post_id, created_at) VALUES (?, ?, ?)');
     $commentInsert = $db->prepare('INSERT INTO comments (user_id, post_id, content, created_at) VALUES (?, ?, ?, ?)');
     $shareInsert = $db->prepare('INSERT INTO shares (user_id, post_id, created_at) VALUES (?, ?, ?)');

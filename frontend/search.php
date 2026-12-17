@@ -24,7 +24,7 @@ if ($term !== '') {
     $users = $userQuery->fetchAll();
 
     $postQuery = getDB()->prepare(
-        'SELECT p.id, p.user_id, p.content, p.created_at, u.username, u.avatar,
+        'SELECT p.id, p.user_id, p.content, p.created_at, p.media_url, p.media_type, p.media_mime, p.media_alt, p.link_url, p.link_title, p.link_domain, u.username, u.avatar,
             (SELECT COUNT(*) FROM likes l INNER JOIN users like_user ON like_user.id = l.user_id WHERE l.post_id = p.id AND like_user.status = "active") AS like_count,
             (SELECT COUNT(*) FROM comments c INNER JOIN users comment_user ON comment_user.id = c.user_id WHERE c.post_id = p.id AND c.is_removed = 0 AND comment_user.status = "active") AS comment_count,
             (SELECT COUNT(*) FROM shares s INNER JOIN users share_user ON share_user.id = s.user_id WHERE s.post_id = p.id AND share_user.status = "active") AS share_count,
@@ -50,7 +50,7 @@ if ($term !== '') {
     <link rel="stylesheet" href="assets/css/tokens.css?v=3">
     <link rel="stylesheet" href="assets/css/base.css?v=3">
     <link rel="stylesheet" href="assets/css/components.css?v=4">
-    <link rel="stylesheet" href="assets/css/layout.css?v=3">
+    <link rel="stylesheet" href="assets/css/layout.css?v=3"><link rel="stylesheet" href="assets/css/media-posts.css">
     <link rel="stylesheet" href="assets/css/search.css?v=3">
     <title>Search · The Social Club</title>
 </head>
@@ -113,6 +113,7 @@ if ($term !== '') {
                                         <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
                                     </header>
                                     <a class="post-card__content-link" href="profile.php?user=<?= rawurlencode($post['username']) ?>"><p class="post-card__content"><?= nl2br(e($post['content'])) ?></p></a>
+                                    <?= renderPostMedia($post) ?>
                                     <div class="post-card__actions">
                                         <?= renderReportForm('post', (int) $post['id'], 'search.php?q=' . rawurlencode($term)) ?>
                                         <form method="post" action="post-actions.php">

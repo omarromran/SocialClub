@@ -43,6 +43,9 @@ try {
 
         $targetType = 'user';
         if ($action === 'delete_user') {
+            $mediaQuery = $db->prepare('SELECT media_url FROM posts WHERE user_id = ? AND media_url IS NOT NULL');
+            $mediaQuery->execute([$targetId]);
+            $targetMedia = $mediaQuery->fetchAll(PDO::FETCH_COLUMN);
             $deleteNotifications = $db->prepare(
                 'DELETE FROM notifications
                  WHERE user_id = ? OR from_user_id = ?
@@ -91,6 +94,11 @@ try {
         $avatarPath = realpath(__DIR__ . '/../' . ltrim((string) $target['avatar'], '/'));
         if ($uploadsRoot && $avatarPath && str_starts_with($avatarPath, $uploadsRoot . DIRECTORY_SEPARATOR) && is_file($avatarPath)) {
             @unlink($avatarPath);
+        }
+    }
+    if ($action === 'delete_user') {
+        foreach ($targetMedia ?? [] as $mediaUrl) {
+            cleanupPostMedia($mediaUrl);
         }
     }
     adminFlash($message);

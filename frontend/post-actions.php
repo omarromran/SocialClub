@@ -133,13 +133,7 @@ if ($action === 'delete') {
         exit('Failed to delete post.');
     }
 
-    if (!empty($post['media_url'])) {
-        $uploadsRoot = realpath(__DIR__ . '/../uploads');
-        $mediaPath = realpath(__DIR__ . '/../' . ltrim((string) $post['media_url'], '/'));
-        if ($uploadsRoot && $mediaPath && str_starts_with($mediaPath, $uploadsRoot . DIRECTORY_SEPARATOR) && is_file($mediaPath)) {
-            @unlink($mediaPath);
-        }
-    }
+    cleanupPostMedia($post['media_url'] ?? null);
 }
 
 $returnTo = trim((string) ($_POST['return_to'] ?? ''));

@@ -140,7 +140,7 @@ foreach ($thread as &$message) {
     $message['shared_username'] = null;
     if (preg_match('/^Shared post from @([A-Za-z0-9_]+): (.*) \[post #(\d+)\]$/s', $message['content'], $sharedMatch)) {
         $sharedPosterQuery = $db->prepare(
-            'SELECT p.user_id, u.username FROM posts p INNER JOIN users u ON u.id = p.user_id WHERE p.id = ? AND p.is_removed = 0 AND u.status = "active" LIMIT 1'
+        'SELECT p.user_id, p.media_url, p.media_type, p.media_mime, p.media_alt, p.link_url, p.link_title, p.link_domain, u.username FROM posts p INNER JOIN users u ON u.id = p.user_id WHERE p.id = ? AND p.is_removed = 0 AND u.status = "active" LIMIT 1'
         );
             $sharedPosterQuery->execute([(int) $sharedMatch[3]]);
         $sharedPoster = $sharedPosterQuery->fetch();
@@ -148,6 +148,13 @@ foreach ($thread as &$message) {
             $message['shared_username'] = $sharedPoster['username'];
             $message['shared_content'] = $sharedMatch[2];
             $message['shared_post_id'] = (int) $sharedMatch[3];
+            $message['shared_media_url'] = $sharedPoster['media_url'];
+            $message['shared_media_type'] = $sharedPoster['media_type'];
+            $message['shared_media_mime'] = $sharedPoster['media_mime'];
+            $message['shared_media_alt'] = $sharedPoster['media_alt'];
+            $message['shared_link_url'] = $sharedPoster['link_url'];
+            $message['shared_link_title'] = $sharedPoster['link_title'];
+            $message['shared_link_domain'] = $sharedPoster['link_domain'];
         } else {
             $message['shared_removed'] = true;
         }
@@ -167,7 +174,7 @@ unset($message);
   <link rel="stylesheet" href="assets/css/base.css">
   <link rel="stylesheet" href="assets/css/components.css">
   <link rel="stylesheet" href="assets/css/layout.css">
-  <link rel="stylesheet" href="assets/css/messages.css?v=8">
+  <link rel="stylesheet" href="assets/css/messages.css?v=8"><link rel="stylesheet" href="assets/css/media-posts.css">
   <title>Messages · The Social Club</title>
 </head>
 <body>
@@ -233,6 +240,7 @@ unset($message);
                             <a class="dm-shared-post__open" href="post.php?id=<?= (int) $message['shared_post_id'] ?>">
                               <span class="dm-shared-post__eyebrow">Shared post</span>
                               <p><?= e($message['shared_content'] ?? '') ?></p>
+                              <?= renderPostMedia(['media_url' => $message['shared_media_url'] ?? null, 'media_type' => $message['shared_media_type'] ?? null, 'media_mime' => $message['shared_media_mime'] ?? null, 'media_alt' => $message['shared_media_alt'] ?? null, 'link_url' => $message['shared_link_url'] ?? null, 'link_title' => $message['shared_link_title'] ?? null, 'link_domain' => $message['shared_link_domain'] ?? null]) ?>
                               <span class="dm-shared-post__link">View post</span>
                             </a>
                             <a class="dm-shared-post__author" href="profile.php?user=<?= rawurlencode($message['shared_username']) ?>">@<?= e($message['shared_username']) ?></a>

@@ -51,7 +51,7 @@ $users = $userQuery->fetchAll();
 $contentTab = in_array($_GET['content_tab'] ?? 'posts', ['posts', 'comments', 'reported'], true) ? $_GET['content_tab'] : 'posts';
 $posts = $comments = $reports = [];
 if ($contentTab === 'posts') {
-    $posts = $db->query("SELECT p.id, p.content, p.created_at, p.is_removed, u.username,
+    $posts = $db->query("SELECT p.id, p.content, p.created_at, p.is_removed, p.media_url, p.media_type, p.media_alt, p.link_url, p.link_title, p.link_domain, u.username,
         (SELECT COUNT(*) FROM reports r WHERE r.post_id = p.id) AS report_count
         FROM posts p INNER JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 100")->fetchAll();
 } elseif ($contentTab === 'comments') {
@@ -78,7 +78,7 @@ function adminPageUrl(array $changes = []): string
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="assets/css/tokens.css"><link rel="stylesheet" href="assets/css/base.css"><link rel="stylesheet" href="assets/css/components.css"><link rel="stylesheet" href="assets/css/layout.css"><link rel="stylesheet" href="assets/css/admin.css">
+  <link rel="stylesheet" href="assets/css/tokens.css"><link rel="stylesheet" href="assets/css/base.css"><link rel="stylesheet" href="assets/css/components.css"><link rel="stylesheet" href="assets/css/layout.css"><link rel="stylesheet" href="assets/css/admin.css"><link rel="stylesheet" href="assets/css/media-posts.css">
   <title>Admin · The Social Club</title>
 </head>
 <body>
