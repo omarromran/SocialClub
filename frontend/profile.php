@@ -65,7 +65,7 @@ $profilePosts = $postQuery->fetchAll();
                         <?php if ($isOwnProfile): ?>
                             <a class="btn btn--outline" href="settings.php">Settings</a>
                             <a class="btn" href="edit-profile.php">Edit profile</a>
-                        <?php else: ?>
+                        <?php elseif (featureEnabled('follow')): ?>
                             <form method="post" action="follow-actions.php">
                                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                                 <input type="hidden" name="target_id" value="<?= (int) $profileUser['id'] ?>">

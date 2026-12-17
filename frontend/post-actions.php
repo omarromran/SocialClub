@@ -22,6 +22,9 @@ if (!$post) {
     http_response_code(404);
     exit('Post not found.');
 }
+if (in_array($action, ['like', 'comment', 'share'], true)) {
+    requireFeature($action === 'share' ? 'shares' : $action . 's');
+}
 if ((int) $post['is_removed'] === 1 && $action !== 'delete') {
     http_response_code(410);
     exit('This post was removed.');

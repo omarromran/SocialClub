@@ -75,6 +75,37 @@ function renderDeletePostForm(int $postId, string $returnTo = 'index.php'): stri
         . '</form>';
 }
 
+function featureEnabled(string $key): bool
+{
+    static $features = null;
+    if ($features === null) {
+        $features = [];
+        try {
+            $query = getDB()->query('SELECT feature_key, is_enabled FROM features');
+            foreach ($query->fetchAll() as $feature) {
+                $features[(string) $feature['feature_key']] = (bool) $feature['is_enabled'];
+            }
+        } catch (Throwable $error) {
+            return true;
+        }
+    }
+    return !array_key_exists($key, $features) || $features[$key];
+}
+
+function requireFeature(string $key): void
+{
+    if (featureEnabled($key)) {
+        return;
+    }
+    $acceptsJson = str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || $_SERVER['REQUEST_METHOD'] === 'POST';
+    if ($acceptsJson) {
+        jsonResponse(['error' => 'This feature is currently disabled by an administrator.'], 403);
+    }
+    http_response_code(403);
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Feature unavailable</title></head><body><main><h1>Feature unavailable</h1><p>This feature is currently disabled by an administrator.</p><p><a href="index.php">Return home</a></p></main></body></html>';
+    exit;
+}
+
 function renderReportForm(string $targetType, int $targetId, string $returnTo = 'index.php'): string
 {
     return '<form class="report-form" method="post" action="report-actions.php">'

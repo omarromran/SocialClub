@@ -1,12 +1,16 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 $user = requireLogin();
+requireFeature('search');
 
 $term = trim($_GET['q'] ?? '');
 $users = [];
 $posts = [];
 
 if ($term !== '') {
+    $term = mb_substr($term, 0, 100);
+    $searchLog = getDB()->prepare('INSERT INTO searches (user_id, term) VALUES (?, ?)');
+    $searchLog->execute([$user['id'], $term]);
     $searchTerm = '%' . $term . '%';
 
     $userQuery = getDB()->prepare(

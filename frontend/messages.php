@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 $user = requireLogin();
+requireFeature('messaging');
 $db = getDB();
 $messageError = '';
 
@@ -47,6 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ((int) $recipient['id'] === (int) $user['id']) {
             $messageError = 'You cannot message yourself.';
         } elseif ($sharedPost && $sharedPostId) {
+            requireFeature('shares');
             $content = 'Shared post from @' . $sharedPost['username'] . ': ' . $sharedPost['content'] . ' [post #' . $sharedPostId . ']';
             $insert = $db->prepare('INSERT INTO messages (sender_id, receiver_id, content) VALUES (?, ?, ?)');
             $insert->execute([$user['id'], $recipient['id'], $content]);

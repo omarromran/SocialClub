@@ -35,10 +35,10 @@ $posts = $postQuery->fetchAll();
           <a class="icon-button" href="settings.php" aria-label="Open settings">⚙</a>
         </header>
         <nav class="feed-tabs" aria-label="Feed views"><a class="feed-tab is-active" href="index.php">For you</a><a class="feed-tab" href="index.php">Following</a></nav>
-        <section class="composer-card" aria-label="Create a post">
+        <?php if (featureEnabled('posting')): ?><section class="composer-card" aria-label="Create a post">
           <div class="composer-avatar" aria-label="Your profile picture"><?= e(strtoupper(substr($user['username'], 0, 1))) ?></div>
           <div><p class="composer-prompt">What’s happening?</p><a class="composer-action" href="newPost.php">Start a post <span>→</span></a></div>
-        </section>
+        </section><?php endif; ?>
         <?php if (!$posts): ?>
           <section class="empty-state feed-empty" aria-live="polite">
             <strong>Your feed is ready for its first post.</strong>

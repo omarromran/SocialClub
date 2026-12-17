@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 $user = requireLogin();
+requireFeature('posting');
 
 $postMessage = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

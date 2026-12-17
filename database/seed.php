@@ -15,23 +15,20 @@ if ($adminCheck->fetch()) {
 }
 
 $features = [
-    'messaging',
-    'comments',
-    'sharing',
-    'likes',
-    'video_upload',
-    'notifications',
-    'recommendations',
+    ['posting', 'Posting', 'Create new posts.'], ['comments', 'Comments', 'Reply to posts.'],
+    ['likes', 'Likes', 'Like and unlike posts.'], ['shares', 'Shares', 'Share posts into messages.'],
+    ['messaging', 'Messaging', 'Send direct messages.'], ['search', 'Search', 'Search people and posts.'],
+    ['follow', 'Following', 'Follow other members.'], ['media_uploads', 'Media uploads', 'Upload media attachments.'],
 ];
 
 try {
     $db->beginTransaction();
 
     $featureInsert = $db->prepare(
-        'INSERT IGNORE INTO features (name, is_enabled) VALUES (?, ?)'
+        'INSERT IGNORE INTO features (name, feature_key, label, description, is_enabled) VALUES (?, ?, ?, ?, ?)'
     );
-    foreach ($features as $feature) {
-        $featureInsert->execute([$feature, 1]);
+    foreach ($features as [$key, $label, $description]) {
+        $featureInsert->execute([$key, $key, $label, $description, 1]);
     }
 
     $userInsert = $db->prepare(
@@ -43,6 +40,30 @@ try {
         password_hash('Admin@123', PASSWORD_DEFAULT),
         'admin',
     ]);
+
+    $demoUsers = [];
+    $demoInsert = $db->prepare('INSERT INTO users (username, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)');
+    for ($i = 1; $i <= 5; $i++) {
+        $demoInsert->execute(['member' . $i, 'member' . $i . '@socialclub.test', password_hash('Member@123', PASSWORD_DEFAULT), 'user', date('Y-m-d H:i:s', strtotime('-' . ($i * 3) . ' days'))]);
+        $demoUsers[] = (int) $db->lastInsertId();
+    }
+    $postInsert = $db->prepare('INSERT INTO posts (user_id, content, created_at) VALUES (?, ?, ?)');
+    $postIds = [];
+    for ($i = 0; $i < 15; $i++) {
+        $owner = $demoUsers[$i % count($demoUsers)];
+        $postInsert->execute([$owner, 'Demo community update #' . ($i + 1), date('Y-m-d H:i:s', strtotime('-' . ($i * 2) . ' days'))]);
+        $postIds[] = (int) $db->lastInsertId();
+    }
+    $likeInsert = $db->prepare('INSERT IGNORE INTO likes (user_id, post_id, created_at) VALUES (?, ?, ?)');
+    $commentInsert = $db->prepare('INSERT INTO comments (user_id, post_id, content, created_at) VALUES (?, ?, ?, ?)');
+    $shareInsert = $db->prepare('INSERT INTO shares (user_id, post_id, created_at) VALUES (?, ?, ?)');
+    $searchInsert = $db->prepare('INSERT INTO searches (user_id, term, created_at) VALUES (?, ?, ?)');
+    foreach ($postIds as $index => $postId) {
+        $likeInsert->execute([$demoUsers[($index + 1) % 5], $postId, date('Y-m-d H:i:s', strtotime('-' . $index . ' days'))]);
+        if ($index % 2 === 0) $commentInsert->execute([$demoUsers[($index + 2) % 5], $postId, 'A useful demo reply.', date('Y-m-d H:i:s', strtotime('-' . $index . ' days'))]);
+        if ($index % 3 === 0) $shareInsert->execute([$demoUsers[($index + 3) % 5], $postId, date('Y-m-d H:i:s', strtotime('-' . $index . ' days'))]);
+    }
+    foreach (['community', 'demo', 'update', 'member'] as $index => $term) $searchInsert->execute([$demoUsers[$index], $term, date('Y-m-d H:i:s', strtotime('-' . $index . ' days'))]);
 
     $db->commit();
     echo 'Seed complete: admin user and default features created.';

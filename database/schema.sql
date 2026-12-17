@@ -119,7 +119,13 @@ CREATE TABLE user_interests (
 
 CREATE TABLE features (
   name VARCHAR(50) PRIMARY KEY,
-  is_enabled TINYINT(1) DEFAULT 1
+  feature_key VARCHAR(50) UNIQUE NOT NULL,
+  label VARCHAR(100) NOT NULL,
+  description VARCHAR(255) NOT NULL,
+  is_enabled TINYINT(1) NOT NULL DEFAULT 1,
+  updated_by INT NULL,
+  updated_at DATETIME NULL,
+  FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE reports (
@@ -150,11 +156,12 @@ CREATE TABLE admin_actions (
   INDEX idx_admin_actions_created (created_at)
 );
 
-INSERT INTO features (name, is_enabled) VALUES
-  ('messaging', 1),
-  ('comments', 1),
-  ('sharing', 1),
-  ('likes', 1),
-  ('video_upload', 1),
-  ('notifications', 1),
-  ('recommendations', 1);
+INSERT INTO features (name, feature_key, label, description, is_enabled) VALUES
+  ('posting', 'posting', 'Posting', 'Create new posts.', 1),
+  ('comments', 'comments', 'Comments', 'Reply to posts.', 1),
+  ('likes', 'likes', 'Likes', 'Like and unlike posts.', 1),
+  ('shares', 'shares', 'Shares', 'Share posts into messages.', 1),
+  ('messaging', 'messaging', 'Messaging', 'Send direct messages.', 1),
+  ('search', 'search', 'Search', 'Search people and posts.', 1),
+  ('follow', 'follow', 'Following', 'Follow other members.', 1),
+  ('media_uploads', 'media_uploads', 'Media uploads', 'Upload media attachments.', 1);
