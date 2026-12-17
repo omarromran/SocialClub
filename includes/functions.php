@@ -74,3 +74,11 @@ function renderDeletePostForm(int $postId, string $returnTo = 'index.php'): stri
         . '</button>'
         . '</form>';
 }
+
+function renderReportForm(string $targetType, int $targetId, string $returnTo = 'index.php'): string
+{
+    return '<form class="report-form" method="post" action="report-actions.php">'
+        . '<input type="hidden" name="csrf" value="' . e(csrfToken()) . '"><input type="hidden" name="action" value="report">'
+        . '<input type="hidden" name="target_type" value="' . e($targetType) . '"><input type="hidden" name="target_id" value="' . $targetId . '"><input type="hidden" name="return_to" value="' . e($returnTo) . '">'
+        . '<label class="sr-only">Report reason<select name="reason"><option value="spam">Spam</option><option value="harassment">Harassment</option><option value="hate">Hate or abuse</option><option value="other">Other</option></select></label><button class="post-icon-button" type="submit">Report</button></form>';
+}

@@ -6,12 +6,12 @@ $postId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
 
 $postQuery = $db->prepare(
     'SELECT p.id, p.user_id, p.content, p.created_at, u.username, u.avatar,
-        (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
-        (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
-        (SELECT COUNT(*) FROM shares s WHERE s.post_id = p.id) AS share_count,
+        (SELECT COUNT(*) FROM likes l INNER JOIN users like_user ON like_user.id = l.user_id WHERE l.post_id = p.id AND like_user.status = "active") AS like_count,
+        (SELECT COUNT(*) FROM comments c INNER JOIN users comment_user ON comment_user.id = c.user_id WHERE c.post_id = p.id AND c.is_removed = 0 AND comment_user.status = "active") AS comment_count,
+        (SELECT COUNT(*) FROM shares s INNER JOIN users share_user ON share_user.id = s.user_id WHERE s.post_id = p.id AND share_user.status = "active") AS share_count,
         EXISTS(SELECT 1 FROM likes own_l WHERE own_l.post_id = p.id AND own_l.user_id = ?) AS liked
      FROM posts p INNER JOIN users u ON u.id = p.user_id
-     WHERE p.id = ? AND p.is_hidden = 0 AND u.status = ? LIMIT 1'
+     WHERE p.id = ? AND p.is_hidden = 0 AND p.is_removed = 0 AND u.status = ? LIMIT 1'
 );
 $postQuery->execute([$user['id'], $postId, 'active']);
 $post = $postQuery->fetch();
@@ -22,9 +22,9 @@ if (!$post) {
 }
 
 $commentQuery = $db->prepare(
-    'SELECT c.content, c.created_at, u.username, u.avatar
+    'SELECT c.id, c.content, c.created_at, u.username, u.avatar
      FROM comments c INNER JOIN users u ON u.id = c.user_id
-     WHERE c.post_id = ? ORDER BY c.created_at ASC'
+     WHERE c.post_id = ? AND c.is_removed = 0 AND u.status = "active" ORDER BY c.created_at ASC'
 );
 $commentQuery->execute([$post['id']]);
 $comments = $commentQuery->fetchAll();
@@ -57,6 +57,7 @@ $comments = $commentQuery->fetchAll();
           </header>
           <p class="single-post-card__content"><?= nl2br(e($post['content'])) ?></p>
           <div class="post-card__actions" aria-label="Post actions">
+            <?= renderReportForm('post', (int) $post['id'], 'post.php?id=' . (int) $post['id']) ?>
             <form method="post" action="post-actions.php">
               <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>"><input type="hidden" name="action" value="like"><input type="hidden" name="return_to" value="post.php?id=<?= (int) $post['id'] ?>">
               <button class="post-icon-button<?= $post['liked'] ? ' is-liked' : '' ?>" type="submit" aria-label="<?= $post['liked'] ? 'Unlike' : 'Like' ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.4-8.8 10.2-8.8 10.2S3.2 14.1 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z"/></svg><span><?= (int) $post['like_count'] ?></span></button>
@@ -72,7 +73,7 @@ $comments = $commentQuery->fetchAll();
 
         <section class="single-post-comments" id="comments" aria-labelledby="comments-title">
           <h2 id="comments-title">Comments <span><?= count($comments) ?></span></h2>
-          <?php foreach ($comments as $comment): ?><article class="single-comment"><strong><?= e($comment['username']) ?></strong><p><?= e($comment['content']) ?></p></article><?php endforeach; ?>
+          <?php foreach ($comments as $comment): ?><article class="single-comment"><strong><?= e($comment['username']) ?></strong><p><?= e($comment['content']) ?></p><?= renderReportForm('comment', (int) $comment['id'], 'post.php?id=' . (int) $post['id']) ?></article><?php endforeach; ?>
           <form class="single-comment-form" method="post" action="post-actions.php">
             <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>"><input type="hidden" name="action" value="comment"><input type="hidden" name="return_to" value="post.php?id=<?= (int) $post['id'] ?>">
             <label class="field">Add a comment<input name="comment" maxlength="500" required placeholder="Write a thoughtful reply…"></label>

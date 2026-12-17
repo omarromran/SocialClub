@@ -23,6 +23,9 @@ CREATE TABLE posts (
   media_type ENUM('none','image','video') DEFAULT 'none',
   link_url VARCHAR(255),
   is_hidden TINYINT(1) DEFAULT 0,
+  is_removed TINYINT(1) NOT NULL DEFAULT 0,
+  removed_at DATETIME NULL,
+  removed_by INT NULL,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_posts_created (created_at),
@@ -55,6 +58,9 @@ CREATE TABLE comments (
   user_id INT NOT NULL,
   post_id INT NOT NULL,
   content VARCHAR(500) NOT NULL,
+  is_removed TINYINT(1) NOT NULL DEFAULT 0,
+  removed_at DATETIME NULL,
+  removed_by INT NULL,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
@@ -119,12 +125,29 @@ CREATE TABLE features (
 CREATE TABLE reports (
   id INT AUTO_INCREMENT PRIMARY KEY,
   reporter_id INT NOT NULL,
-  post_id INT NOT NULL,
+  post_id INT NULL,
+  comment_id INT NULL,
   reason VARCHAR(255),
   status ENUM('open','resolved') DEFAULT 'open',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
-  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+  FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_report_post_user (reporter_id, post_id),
+  UNIQUE KEY uq_report_comment_user (reporter_id, comment_id)
+);
+
+CREATE TABLE admin_actions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  admin_id INT NOT NULL,
+  action VARCHAR(50) NOT NULL,
+  target_type VARCHAR(30) NOT NULL,
+  target_id INT NOT NULL,
+  reason VARCHAR(255) NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_admin_actions_target (target_type, target_id),
+  INDEX idx_admin_actions_created (created_at)
 );
 
 INSERT INTO features (name, is_enabled) VALUES

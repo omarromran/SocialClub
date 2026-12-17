@@ -10,7 +10,7 @@ if ($sharedPostId) {
     $sharedQuery = $db->prepare(
         'SELECT p.id, p.content, u.username, u.avatar FROM posts p
          INNER JOIN users u ON u.id = p.user_id
-         WHERE p.id = ? AND p.is_hidden = 0 LIMIT 1'
+         WHERE p.id = ? AND p.is_hidden = 0 AND p.is_removed = 0 AND u.status = "active" LIMIT 1'
     );
     $sharedQuery->execute([$sharedPostId]);
     $sharedPost = $sharedQuery->fetch();
@@ -71,8 +71,9 @@ $conversationQuery = $db->prepare(
             receiver.username AS receiver_username, receiver.avatar AS receiver_avatar
      FROM messages m
      INNER JOIN users sender ON sender.id = m.sender_id
-     INNER JOIN users receiver ON receiver.id = m.receiver_id
-     WHERE m.sender_id = ? OR m.receiver_id = ?
+      INNER JOIN users receiver ON receiver.id = m.receiver_id
+      WHERE (m.sender_id = ? OR m.receiver_id = ?)
+        AND sender.status = "active" AND receiver.status = "active"
      ORDER BY m.created_at DESC, m.id DESC'
 );
 $conversationQuery->execute([$user['id'], $user['id']]);
@@ -121,7 +122,9 @@ if ($partner) {
     $threadQuery = $db->prepare(
         'SELECT m.content, m.created_at, m.sender_id, u.username
          FROM messages m INNER JOIN users u ON u.id = m.sender_id
-         WHERE (m.sender_id = ? AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = ?)
+         INNER JOIN users receiver ON receiver.id = m.receiver_id
+         WHERE ((m.sender_id = ? AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = ?))
+           AND u.status = "active" AND receiver.status = "active"
          ORDER BY m.created_at ASC'
     );
     $threadQuery->execute([$user['id'], $partner['id'], $partner['id'], $user['id']]);
@@ -134,7 +137,7 @@ foreach ($thread as &$message) {
     $message['shared_username'] = null;
     if (preg_match('/^Shared post from @([A-Za-z0-9_]+): (.*) \[post #(\d+)\]$/s', $message['content'], $sharedMatch)) {
         $sharedPosterQuery = $db->prepare(
-            'SELECT u.username FROM posts p INNER JOIN users u ON u.id = p.user_id WHERE p.id = ? LIMIT 1'
+            'SELECT u.username FROM posts p INNER JOIN users u ON u.id = p.user_id WHERE p.id = ? AND p.is_removed = 0 AND u.status = "active" LIMIT 1'
         );
             $sharedPosterQuery->execute([(int) $sharedMatch[3]]);
         $sharedPoster = $sharedPosterQuery->fetch();
@@ -142,6 +145,8 @@ foreach ($thread as &$message) {
             $message['shared_username'] = $sharedPoster['username'];
             $message['shared_content'] = $sharedMatch[2];
             $message['shared_post_id'] = (int) $sharedMatch[3];
+        } else {
+            $message['shared_removed'] = true;
         }
     }
 }
@@ -229,6 +234,8 @@ unset($message);
                             </a>
                             <a class="dm-shared-post__author" href="profile.php?user=<?= rawurlencode($message['shared_username']) ?>">@<?= e($message['shared_username']) ?></a>
                           </article>
+                        <?php elseif (!empty($message['shared_removed'])): ?>
+                          This post was removed.
                         <?php else: ?>
                           <?= e($message['content']) ?>
                         <?php endif; ?>

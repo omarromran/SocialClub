@@ -29,12 +29,12 @@ if (!$isOwnProfile) {
 
 $postQuery = getDB()->prepare(
     'SELECT p.id, p.user_id, p.content, p.created_at,
-        (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
-        (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
-        (SELECT COUNT(*) FROM shares s WHERE s.post_id = p.id) AS share_count,
+        (SELECT COUNT(*) FROM likes l INNER JOIN users like_user ON like_user.id = l.user_id WHERE l.post_id = p.id AND like_user.status = "active") AS like_count,
+        (SELECT COUNT(*) FROM comments c INNER JOIN users comment_user ON comment_user.id = c.user_id WHERE c.post_id = p.id AND c.is_removed = 0 AND comment_user.status = "active") AS comment_count,
+        (SELECT COUNT(*) FROM shares s INNER JOIN users share_user ON share_user.id = s.user_id WHERE s.post_id = p.id AND share_user.status = "active") AS share_count,
         EXISTS(SELECT 1 FROM likes own_l WHERE own_l.post_id = p.id AND own_l.user_id = ?) AS liked
      FROM posts p
-     WHERE p.user_id = ? AND p.is_hidden = 0
+     WHERE p.user_id = ? AND p.is_hidden = 0 AND p.is_removed = 0 AND EXISTS (SELECT 1 FROM users active_user WHERE active_user.id = p.user_id AND active_user.status = "active")
      ORDER BY p.created_at DESC'
 );
 $postQuery->execute([$user['id'], $profileUser['id']]);
@@ -95,7 +95,7 @@ $profilePosts = $postQuery->fetchAll();
                     <?php else: ?>
                         <?php foreach ($profilePosts as $post): ?>
                             <?php
-                            $commentQuery = getDB()->prepare('SELECT c.content, u.username FROM comments c INNER JOIN users u ON u.id = c.user_id WHERE c.post_id = ? ORDER BY c.created_at ASC');
+                            $commentQuery = getDB()->prepare('SELECT c.id, c.content, u.username FROM comments c INNER JOIN users u ON u.id = c.user_id WHERE c.post_id = ? AND c.is_removed = 0 AND u.status = "active" ORDER BY c.created_at ASC');
                             $commentQuery->execute([$post['id']]);
                             $comments = $commentQuery->fetchAll();
                             ?>
@@ -113,6 +113,7 @@ $profilePosts = $postQuery->fetchAll();
                                 </header>
                                 <a class="post-card__content-link" href="profile.php?user=<?= rawurlencode($profileUser['username']) ?>"><p class="post-card__content"><?= nl2br(e($post['content'])) ?></p></a>
                                 <div class="post-card__actions">
+                                    <?= renderReportForm('post', (int) $post['id'], 'profile.php?user=' . rawurlencode($profileUser['username'])) ?>
                                     <form method="post" action="post-actions.php">
                                         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                                         <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
@@ -130,7 +131,7 @@ $profilePosts = $postQuery->fetchAll();
                                     <?php if (canDeletePost($post, $user)): ?><?= renderDeletePostForm((int) $post['id'], $isOwnProfile ? 'profile.php' : 'profile.php?user=' . rawurlencode($profileUser['username'])) ?><?php endif; ?>
                                 </div>
                                 <div class="post-card__comments" id="comments-<?= (int) $post['id'] ?>" hidden>
-                                    <?php foreach ($comments as $comment): ?><p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p><?php endforeach; ?>
+                                    <?php foreach ($comments as $comment): ?><p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p><?= renderReportForm('comment', (int) $comment['id']) ?><?php endforeach; ?>
                                     <form method="post" action="post-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>"><input type="hidden" name="action" value="comment"><label class="field">Add a comment<input name="comment" maxlength="500" required></label><button class="btn" type="submit">Comment</button></form>
                                 </div>
                             </article>

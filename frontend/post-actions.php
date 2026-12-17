@@ -15,12 +15,16 @@ if (!$postId || !in_array($action, ['like', 'comment', 'share', 'delete'], true)
 }
 
 $db = getDB();
-$postQuery = $db->prepare('SELECT id, user_id, media_url FROM posts WHERE id = ? LIMIT 1');
+$postQuery = $db->prepare('SELECT id, user_id, media_url, is_removed FROM posts WHERE id = ? LIMIT 1');
 $postQuery->execute([$postId]);
 $post = $postQuery->fetch();
 if (!$post) {
     http_response_code(404);
     exit('Post not found.');
+}
+if ((int) $post['is_removed'] === 1 && $action !== 'delete') {
+    http_response_code(410);
+    exit('This post was removed.');
 }
 
 function isSafePostReturnTarget(string $target, string $action): bool

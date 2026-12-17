@@ -4,13 +4,13 @@ $user = requireLogin();
 
 $postQuery = getDB()->prepare(
     'SELECT p.id, p.user_id, p.content, p.created_at, u.username, u.avatar,
-        (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
-        (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
-        (SELECT COUNT(*) FROM shares s WHERE s.post_id = p.id) AS share_count,
+        (SELECT COUNT(*) FROM likes l INNER JOIN users like_user ON like_user.id = l.user_id WHERE l.post_id = p.id AND like_user.status = "active") AS like_count,
+        (SELECT COUNT(*) FROM comments c INNER JOIN users comment_user ON comment_user.id = c.user_id WHERE c.post_id = p.id AND c.is_removed = 0 AND comment_user.status = "active") AS comment_count,
+        (SELECT COUNT(*) FROM shares s INNER JOIN users share_user ON share_user.id = s.user_id WHERE s.post_id = p.id AND share_user.status = "active") AS share_count,
         EXISTS(SELECT 1 FROM likes own_l WHERE own_l.post_id = p.id AND own_l.user_id = ?) AS liked
      FROM posts p
      INNER JOIN users u ON u.id = p.user_id
-     WHERE p.is_hidden = 0
+     WHERE p.is_hidden = 0 AND p.is_removed = 0 AND u.status = "active"
      ORDER BY p.created_at DESC'
 );
 $postQuery->execute([$user['id']]);
@@ -49,9 +49,9 @@ $posts = $postQuery->fetchAll();
         <?php foreach ($posts as $post): ?>
           <?php
           $commentQuery = getDB()->prepare(
-              'SELECT c.content, c.created_at, u.username
+              'SELECT c.id, c.content, c.created_at, u.username
                FROM comments c INNER JOIN users u ON u.id = c.user_id
-               WHERE c.post_id = ? ORDER BY c.created_at ASC'
+               WHERE c.post_id = ? AND c.is_removed = 0 AND u.status = "active" ORDER BY c.created_at ASC'
           );
           $commentQuery->execute([$post['id']]);
           $comments = $commentQuery->fetchAll();
@@ -72,6 +72,7 @@ $posts = $postQuery->fetchAll();
             </header>
             <a class="post-card__content-link" href="profile.php?user=<?= rawurlencode($post['username']) ?>"><p class="post-card__content"><?= nl2br(e($post['content'])) ?></p></a>
             <div class="post-card__actions" aria-label="Post actions">
+              <?= renderReportForm('post', (int) $post['id']) ?>
               <form method="post" action="post-actions.php">
                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                 <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
@@ -90,7 +91,7 @@ $posts = $postQuery->fetchAll();
             </div>
             <div class="post-card__comments" id="comments-<?= (int) $post['id'] ?>" hidden>
               <?php foreach ($comments as $comment): ?>
-                <p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p>
+                <p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p><?= renderReportForm('comment', (int) $comment['id']) ?>
               <?php endforeach; ?>
               <form method="post" action="post-actions.php">
                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">

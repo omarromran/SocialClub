@@ -8,34 +8,34 @@ $activityQuery = $db->prepare(
              "follow" AS type, f.created_at, actor.username AS actor_username, actor.avatar AS actor_avatar,
              NULL AS post_id, NULL AS post_content, NULL AS detail
       FROM follows f INNER JOIN users actor ON actor.id = f.follower_id
-      WHERE f.following_id = ? AND f.status = "accepted" AND f.follower_id <> ?)
+      WHERE f.following_id = ? AND f.status = "accepted" AND f.follower_id <> ? AND actor.status = "active")
      UNION ALL
      (SELECT CONCAT("like-", l.user_id, "-", l.post_id) AS activity_id,
              "like" AS type, l.created_at, actor.username AS actor_username, actor.avatar AS actor_avatar,
              p.id AS post_id, p.content AS post_content, NULL AS detail
       FROM likes l INNER JOIN posts p ON p.id = l.post_id
       INNER JOIN users actor ON actor.id = l.user_id
-      WHERE p.user_id = ? AND l.user_id <> ?)
+      WHERE p.user_id = ? AND l.user_id <> ? AND p.is_removed = 0 AND actor.status = "active")
      UNION ALL
      (SELECT CONCAT("comment-", c.id) AS activity_id,
              "comment" AS type, c.created_at, actor.username AS actor_username, actor.avatar AS actor_avatar,
              p.id AS post_id, p.content AS post_content, c.content AS detail
       FROM comments c INNER JOIN posts p ON p.id = c.post_id
       INNER JOIN users actor ON actor.id = c.user_id
-      WHERE p.user_id = ? AND c.user_id <> ?)
+      WHERE p.user_id = ? AND c.user_id <> ? AND p.is_removed = 0 AND c.is_removed = 0 AND actor.status = "active")
      UNION ALL
      (SELECT CONCAT("share-", s.id) AS activity_id,
              "share" AS type, s.created_at, actor.username AS actor_username, actor.avatar AS actor_avatar,
              p.id AS post_id, p.content AS post_content, NULL AS detail
       FROM shares s INNER JOIN posts p ON p.id = s.post_id
       INNER JOIN users actor ON actor.id = s.user_id
-      WHERE p.user_id = ? AND s.user_id <> ?)
+      WHERE p.user_id = ? AND s.user_id <> ? AND p.is_removed = 0 AND actor.status = "active")
      UNION ALL
      (SELECT CONCAT("message-", m.id) AS activity_id,
              "message" AS type, m.created_at, actor.username AS actor_username, actor.avatar AS actor_avatar,
              NULL AS post_id, NULL AS post_content, m.content AS detail
       FROM messages m INNER JOIN users actor ON actor.id = m.sender_id
-      WHERE m.receiver_id = ?)
+      WHERE m.receiver_id = ? AND actor.status = "active")
      ORDER BY created_at DESC, activity_id DESC'
 );
 $activityQuery->execute([

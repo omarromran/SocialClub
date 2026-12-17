@@ -1,20 +1,73 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 $user = requireAdmin();
+$db = getDB();
+
+startSession();
+$flash = $_SESSION['admin_flash'] ?? null;
+unset($_SESSION['admin_flash']);
+
+$userSearch = trim((string) ($_GET['user_q'] ?? ''));
+$userStatus = in_array($_GET['user_status'] ?? 'all', ['all', 'active', 'suspended'], true) ? $_GET['user_status'] : 'all';
+$userPage = max(1, (int) ($_GET['user_page'] ?? 1));
+$userWhere = [];
+$userParams = [];
+if ($userSearch !== '') {
+    $userWhere[] = '(u.username LIKE :user_search OR u.email LIKE :user_search)';
+    $userParams[':user_search'] = '%' . $userSearch . '%';
+}
+if ($userStatus !== 'all') {
+    $userWhere[] = 'u.status = :user_status';
+    $userParams[':user_status'] = $userStatus;
+}
+$whereSql = $userWhere ? 'WHERE ' . implode(' AND ', $userWhere) : '';
+$countQuery = $db->prepare("SELECT COUNT(*) FROM users u $whereSql");
+$countQuery->execute($userParams);
+$userTotal = (int) $countQuery->fetchColumn();
+$userPages = max(1, (int) ceil($userTotal / 20));
+$userPage = min($userPage, $userPages);
+$userQuery = $db->prepare("SELECT u.id, u.username, u.email, u.role, u.status, u.avatar, u.created_at, COUNT(p.id) AS post_count
+    FROM users u LEFT JOIN posts p ON p.user_id = u.id
+    $whereSql GROUP BY u.id ORDER BY u.created_at DESC LIMIT :page_limit OFFSET :page_offset");
+foreach ($userParams as $name => $value) {
+    $userQuery->bindValue($name, $value, PDO::PARAM_STR);
+}
+$userQuery->bindValue(':page_limit', 20, PDO::PARAM_INT);
+$userQuery->bindValue(':page_offset', ($userPage - 1) * 20, PDO::PARAM_INT);
+$userQuery->execute();
+$users = $userQuery->fetchAll();
+
+$contentTab = in_array($_GET['content_tab'] ?? 'posts', ['posts', 'comments', 'reported'], true) ? $_GET['content_tab'] : 'posts';
+$posts = $comments = $reports = [];
+if ($contentTab === 'posts') {
+    $posts = $db->query("SELECT p.id, p.content, p.created_at, p.is_removed, u.username,
+        (SELECT COUNT(*) FROM reports r WHERE r.post_id = p.id) AS report_count
+        FROM posts p INNER JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 100")->fetchAll();
+} elseif ($contentTab === 'comments') {
+    $comments = $db->query("SELECT c.id, c.content, c.created_at, c.is_removed, u.username, p.id AS post_id,
+        (SELECT COUNT(*) FROM reports r WHERE r.comment_id = c.id) AS report_count
+        FROM comments c INNER JOIN users u ON u.id = c.user_id INNER JOIN posts p ON p.id = c.post_id
+        ORDER BY c.created_at DESC LIMIT 100")->fetchAll();
+} else {
+    $reports = $db->query("SELECT r.id, r.reason, r.status, r.created_at, r.post_id, r.comment_id, reporter.username AS reporter,
+        p.content AS post_content, pc.content AS comment_content, COALESCE(pu.username, cu.username) AS author
+        FROM reports r INNER JOIN users reporter ON reporter.id = r.reporter_id
+        LEFT JOIN posts p ON p.id = r.post_id LEFT JOIN users pu ON pu.id = p.user_id
+        LEFT JOIN comments pc ON pc.id = r.comment_id LEFT JOIN users cu ON cu.id = pc.user_id
+        ORDER BY r.status ASC, r.created_at DESC LIMIT 100")->fetchAll();
+}
+function adminPageUrl(array $changes = []): string
+{
+    $params = array_merge($_GET, $changes);
+    return 'admin.php?' . http_build_query($params);
+}
 ?>
 <!doctype html>
 <html lang="en" dir="ltr" data-theme="tech-saas">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/tokens.css">
-  <link rel="stylesheet" href="assets/css/base.css">
-  <link rel="stylesheet" href="assets/css/components.css">
-  <link rel="stylesheet" href="assets/css/layout.css">
-  <link rel="stylesheet" href="assets/css/admin.css">
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="assets/css/tokens.css"><link rel="stylesheet" href="assets/css/base.css"><link rel="stylesheet" href="assets/css/components.css"><link rel="stylesheet" href="assets/css/layout.css"><link rel="stylesheet" href="assets/css/admin.css">
   <title>Admin · The Social Club</title>
 </head>
 <body>
@@ -22,101 +75,32 @@ $user = requireAdmin();
     <aside class="admin-side">
       <a class="app-brand admin-logo" href="index.php">The Social Club</a>
       <nav class="admin-nav" aria-label="Admin sections">
-        <a href="#users">Manage users</a>
-        <a href="#content">Moderate content</a>
-        <a href="#features">Manage features</a>
-        <a href="#trends">Analyze trends</a>
-        <a href="#notice">System post</a>
+        <a href="#users">Manage users</a><a href="#content">Moderate content</a><a href="#features">Manage features</a><a href="#trends">Analyze trends</a><a href="#notice">System post</a>
       </nav>
       <div class="admin-side__foot"><form method="post" action="logout.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><button class="btn" type="submit">Log out</button></form></div>
     </aside>
-
     <main class="admin-main">
-      <header class="admin-top">
-        <div><p class="eyebrow">Dashboard</p><h1>Admin dashboard</h1></div>
-        <fieldset class="theme-picker" aria-label="Choose theme">
-          <legend>Theme</legend>
-          <label><input id="theme-tech" type="radio" name="theme" checked><span>Tech</span></label>
-          <label><input id="theme-ocean" type="radio" name="theme"><span>Ocean</span></label>
-          <label><input id="theme-forest" type="radio" name="theme"><span>Forest</span></label>
-          <label><input id="theme-mocha" type="radio" name="theme"><span>Mocha</span></label>
-          <label><input id="theme-sleek" type="radio" name="theme"><span>Dark</span></label>
-        </fieldset>
-      </header>
+      <header class="admin-top"><div><p class="eyebrow">Dashboard</p><h1>Admin dashboard</h1></div><fieldset class="theme-picker" aria-label="Choose theme"><legend>Theme</legend><label><input id="theme-tech" type="radio" name="theme" checked><span>Tech</span></label><label><input id="theme-ocean" type="radio" name="theme"><span>Ocean</span></label><label><input id="theme-forest" type="radio" name="theme"><span>Forest</span></label><label><input id="theme-mocha" type="radio" name="theme"><span>Mocha</span></label><label><input id="theme-sleek" type="radio" name="theme"><span>Dark</span></label></fieldset></header>
+      <?php if ($flash): ?><p class="admin-flash<?= !empty($flash['error']) ? ' is-error' : '' ?>" role="status"><?= e($flash['message']) ?></p><?php endif; ?>
 
       <section class="panel" id="users">
-        <h2>Manage users</h2>
-        <p class="lede">User data is intentionally not loaded in this static dashboard.</p>
-        <div class="toolbar">
-          <input type="search" placeholder="Search name, username, email" disabled>
-          <button class="chip" type="button" disabled>Refresh</button>
-          <button class="chip chip--warn" type="button" disabled>Close sessions after password change (30 days)</button>
-        </div>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Member</th><th>Status</th><th>Sessions</th><th>Password changed</th><th></th></tr></thead>
-          <tbody>
-            <tr>
-              <td><strong>Alex Morgan</strong><br><small>@alexmorgan</small></td>
-              <td>Active</td>
-              <td>2</td>
-              <td>Oct 24, 2026</td>
-              <td><button class="chip" type="button" disabled>Suspend</button></td>
-            </tr>
-            <tr>
-              <td><strong>Jordan Lee</strong><br><small>@jordanlee</small></td>
-              <td>Active</td>
-              <td>1</td>
-              <td>Oct 21, 2026</td>
-              <td><button class="chip" type="button" disabled>Suspend</button></td>
-            </tr>
-            <tr>
-              <td><strong>Sam Rivera</strong><br><small>@samrivera</small></td>
-              <td>Suspended</td>
-              <td>0</td>
-              <td>Oct 18, 2026</td>
-              <td><button class="chip" type="button" disabled>Restore</button></td>
-            </tr>
-          </tbody>
-        </table></div>
+        <h2>Manage users</h2><p class="lede">Search members, review account status, and manage access.</p>
+        <form class="toolbar" method="get" action="admin.php#users"><input type="hidden" name="user_page" value="1"><label class="field"><span class="sr-only">Search users</span><input type="search" name="user_q" value="<?= e($userSearch) ?>" placeholder="Search username or email"></label><label class="field"><span class="sr-only">Filter status</span><select name="user_status"><option value="all"<?= $userStatus === 'all' ? ' selected' : '' ?>>All statuses</option><option value="active"<?= $userStatus === 'active' ? ' selected' : '' ?>>Active</option><option value="suspended"<?= $userStatus === 'suspended' ? ' selected' : '' ?>>Suspended</option></select></label><button class="chip" type="submit">Search</button></form>
+        <div class="table-wrap"><table><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Posts</th><th>Actions</th></tr></thead><tbody>
+        <?php foreach ($users as $member): ?><tr><td><span class="admin-member"><?php if (!empty($member['avatar'])): ?><img src="../<?= e($member['avatar']) ?>" alt=""><?php else: ?><span><?= e(strtoupper(substr($member['username'], 0, 1))) ?></span><?php endif; ?><strong><?= e($member['username']) ?></strong></span></td><td><?= e($member['email']) ?></td><td><?= e(ucfirst($member['role'])) ?></td><td><span class="status-badge status-badge--<?= e($member['status']) ?>"><?= e(ucfirst($member['status'])) ?></span></td><td><?= e(date('M j, Y', strtotime($member['created_at']))) ?></td><td><?= (int) $member['post_count'] ?></td><td><?php if ($member['role'] !== 'admin'): ?><div class="admin-actions"><form method="post" action="admin-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="target_id" value="<?= (int) $member['id'] ?>"><input type="hidden" name="action" value="<?= $member['status'] === 'suspended' ? 'unsuspend_user' : 'suspend_user' ?>"><button class="chip" type="submit"><?= $member['status'] === 'suspended' ? 'Unsuspend' : 'Suspend' ?></button></form><form method="post" action="admin-actions.php" onsubmit="return confirm('Delete this user and their dependent data? This cannot be undone.')"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="target_id" value="<?= (int) $member['id'] ?>"><input type="hidden" name="action" value="delete_user"><button class="chip chip--danger" type="submit">Delete</button></form></div><?php else: ?><span class="muted">Protected</span><?php endif; ?></td></tr><?php endforeach; ?>
+        <?php if (!$users): ?><tr><td colspan="7"><p class="empty-state">No users match this filter.</p></td></tr><?php endif; ?></tbody></table></div>
+        <?php if ($userPages > 1): ?><nav class="admin-pagination" aria-label="User pages"><?php for ($page = 1; $page <= $userPages; $page++): ?><a class="chip<?= $page === $userPage ? ' is-current' : '' ?>" href="<?= e(adminPageUrl(['user_page' => $page])) ?>#users"><?= $page ?></a><?php endfor; ?></nav><?php endif; ?>
       </section>
 
-      <section class="panel" id="content">
-        <h2>Moderate content</h2>
-        <p class="lede">Remove posts or comments that should not stay on the platform.</p>
-        <div class="split">
-          <div><h2>Posts</h2><ul class="cards"><li>No content loaded.</li></ul></div>
-          <div><h2>Comments</h2><ul class="cards"><li>No comments loaded.</li></ul></div>
-        </div>
+      <section class="panel" id="content"><h2>Moderate content</h2><p class="lede">Review posts, comments, and reports. Removed content remains recoverable.</p><nav class="admin-tabs" aria-label="Moderation views"><a class="<?= $contentTab === 'posts' ? 'is-active' : '' ?>" href="<?= e(adminPageUrl(['content_tab' => 'posts'])) ?>#content">Posts</a><a class="<?= $contentTab === 'comments' ? 'is-active' : '' ?>" href="<?= e(adminPageUrl(['content_tab' => 'comments'])) ?>#content">Comments</a><a class="<?= $contentTab === 'reported' ? 'is-active' : '' ?>" href="<?= e(adminPageUrl(['content_tab' => 'reported'])) ?>#content">Reported</a></nav>
+        <?php if ($contentTab === 'posts'): ?><div class="moderation-list"><?php foreach ($posts as $post): ?><article class="moderation-item"><div><strong>@<?= e($post['username']) ?></strong><time><?= e(date('M j, Y · H:i', strtotime($post['created_at']))) ?></time><p><?= e($post['content'] ?: '[Media post]') ?></p><small><?= (int) $post['report_count'] ?> report(s) · <?= $post['is_removed'] ? 'Removed' : 'Visible' ?></small></div><form method="post" action="admin-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="target_id" value="<?= (int) $post['id'] ?>"><input type="hidden" name="action" value="<?= $post['is_removed'] ? 'restore_post' : 'remove_post' ?>"><button class="chip<?= !$post['is_removed'] ? ' chip--danger' : '' ?>" type="submit"><?= $post['is_removed'] ? 'Restore' : 'Remove' ?></button></form></article><?php endforeach; ?><?php if (!$posts): ?><p class="empty-state">No posts found.</p><?php endif; ?></div>
+        <?php elseif ($contentTab === 'comments'): ?><div class="moderation-list"><?php foreach ($comments as $comment): ?><article class="moderation-item"><div><strong>@<?= e($comment['username']) ?></strong><time><?= e(date('M j, Y · H:i', strtotime($comment['created_at']))) ?></time><p><?= e($comment['content']) ?></p><small><?= (int) $comment['report_count'] ?> report(s) · <?= $comment['is_removed'] ? 'Removed' : 'Visible' ?></small></div><form method="post" action="admin-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="target_id" value="<?= (int) $comment['id'] ?>"><input type="hidden" name="action" value="<?= $comment['is_removed'] ? 'restore_comment' : 'remove_comment' ?>"><button class="chip<?= !$comment['is_removed'] ? ' chip--danger' : '' ?>" type="submit"><?= $comment['is_removed'] ? 'Restore' : 'Remove' ?></button></form></article><?php endforeach; ?><?php if (!$comments): ?><p class="empty-state">No comments found.</p><?php endif; ?></div>
+        <?php else: ?><div class="moderation-list"><?php foreach ($reports as $report): ?><article class="moderation-item"><div><strong><?= e($report['post_id'] ? 'Post' : 'Comment') ?> by @<?= e($report['author'] ?? 'unknown') ?></strong><time>Reported by @<?= e($report['reporter']) ?> · <?= e(date('M j, Y · H:i', strtotime($report['created_at']))) ?></time><p><?= e($report['reason'] ?: 'No reason provided') ?></p><small><?= e($report['post_content'] ?? $report['comment_content'] ?? 'Content unavailable') ?></small></div><?php if ($report['status'] === 'open'): ?><form method="post" action="report-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="action" value="resolve"><input type="hidden" name="report_id" value="<?= (int) $report['id'] ?>"><button class="chip" type="submit">Resolve</button></form><?php else: ?><span class="status-badge">Resolved</span><?php endif; ?></article><?php endforeach; ?><?php if (!$reports): ?><p class="empty-state">No reports found.</p><?php endif; ?></div><?php endif; ?>
       </section>
 
-      <section class="panel" id="features">
-        <h2>Manage features</h2>
-        <p class="lede">Turn platform features on or off. Members pick this up on their next visit.</p>
-        <ul class="feature-list"><li>Feature data is not loaded.</li></ul>
-      </section>
-
-      <section class="panel" id="trends">
-        <h2>Analyze trends</h2>
-        <p class="lede">Quick numbers on engagement, plus the posts people are actually reacting to.</p>
-        <div class="stats">
-          <div class="stat"><strong>—</strong><span>Users</span></div>
-          <div class="stat"><strong>—</strong><span>Posts</span></div>
-          <div class="stat"><strong>—</strong><span>Engagement</span></div>
-        </div>
-        <div class="toolbar"><h2>Popular content</h2><button class="chip" type="button" disabled>Download report</button></div>
-        <ol class="rank"><li>Trend data is not loaded.</li></ol>
-      </section>
-
-      <section class="panel" id="notice">
-        <h2>System post</h2>
-        <p class="lede">If people cannot log in or post, publish a site-wide notice from here. It is saved as a system post.</p>
-        <form class="notice-form" action="#notice" method="get">
-          <label class="field">Notice<textarea name="caption" maxlength="500" required placeholder="We're fixing login issues. Hang tight — your posts are safe."></textarea></label>
-          <label class="field">Optional image<input type="file" name="image" accept="image/*"></label>
-          <button class="btn" type="submit" disabled>Publish notice</button>
-        </form>
-        <ul class="cards"><li>No system posts loaded.</li></ul>
-      </section>
+      <section class="panel" id="features"><h2>Manage features</h2><p class="lede">Turn platform features on or off. Members pick this up on their next visit.</p><ul class="feature-list"><li>Feature data is not loaded.</li></ul></section>
+      <section class="panel" id="trends"><h2>Analyze trends</h2><p class="lede">Quick numbers on engagement, plus the posts people are actually reacting to.</p><div class="stats"><div class="stat"><strong>—</strong><span>Users</span></div><div class="stat"><strong>—</strong><span>Posts</span></div><div class="stat"><strong>—</strong><span>Engagement</span></div></div><div class="toolbar"><h2>Popular content</h2><button class="chip" type="button" disabled>Download report</button></div><ol class="rank"><li>Trend data is not loaded.</li></ol></section>
+      <section class="panel" id="notice"><h2>System post</h2><p class="lede">If people cannot log in or post, publish a site-wide notice from here. It is saved as a system post.</p><form class="notice-form" action="#notice" method="get"><label class="field">Notice<textarea name="caption" maxlength="500" required placeholder="We're fixing login issues. Hang tight — your posts are safe."></textarea></label><label class="field">Optional image<input type="file" name="image" accept="image/*"></label><button class="btn" type="submit" disabled>Publish notice</button></form><ul class="cards"><li>No system posts loaded.</li></ul></section>
     </main>
   </div>
 </body>
