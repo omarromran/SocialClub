@@ -10,3 +10,11 @@ document.querySelectorAll('.comment-toggle').forEach((button) => {
     if (!open) comments.querySelector('input[name="comment"]')?.focus();
   });
 });
+
+document.querySelectorAll('.post-delete-form').forEach((form) => {
+  form.addEventListener('submit', (event) => {
+    if (!window.confirm('Delete this post? This action cannot be undone.')) {
+      event.preventDefault();
+    }
+  });
+});

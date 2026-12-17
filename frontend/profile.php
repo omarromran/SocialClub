@@ -28,7 +28,7 @@ if (!$isOwnProfile) {
 }
 
 $postQuery = getDB()->prepare(
-    'SELECT p.id, p.content, p.created_at,
+    'SELECT p.id, p.user_id, p.content, p.created_at,
         (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
         (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
         (SELECT COUNT(*) FROM shares s WHERE s.post_id = p.id) AS share_count,
@@ -50,7 +50,7 @@ $profilePosts = $postQuery->fetchAll();
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/tokens.css?v=3">
     <link rel="stylesheet" href="assets/css/base.css?v=3">
-    <link rel="stylesheet" href="assets/css/components.css?v=3">
+    <link rel="stylesheet" href="assets/css/components.css?v=4">
     <link rel="stylesheet" href="assets/css/layout.css?v=3">
     <link rel="stylesheet" href="assets/css/profile.css?v=3">
     <title>Profile · The Social Club</title>
@@ -127,6 +127,7 @@ $profilePosts = $postQuery->fetchAll();
                                     <a class="post-icon-button" href="messages.php?share_post=<?= (int) $post['id'] ?>" aria-label="Share to messages" title="Share to messages">
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.4-7.4L3 10.2 21 3Z"/><path d="m10.4 13.6 4.4-4.4"/></svg><span><?= (int) $post['share_count'] ?></span>
                                     </a>
+                                    <?php if (canDeletePost($post, $user)): ?><?= renderDeletePostForm((int) $post['id'], $isOwnProfile ? 'profile.php' : 'profile.php?user=' . rawurlencode($profileUser['username'])) ?><?php endif; ?>
                                 </div>
                                 <div class="post-card__comments" id="comments-<?= (int) $post['id'] ?>" hidden>
                                     <?php foreach ($comments as $comment): ?><p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p><?php endforeach; ?>
@@ -151,6 +152,6 @@ $profilePosts = $postQuery->fetchAll();
         </section>
     </div>
     <script src="theme.js"></script>
-    <script src="post-interactions.js?v=1"></script><script src="profile.js"></script>
+    <script src="post-interactions.js?v=2"></script><script src="profile.js"></script>
 </body>
 </html>
