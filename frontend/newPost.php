@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/recommendation.php';
 $user = requireLogin(); requireFeature('posting');
 $postMessage = ''; $caption = (string) ($_POST['caption'] ?? ''); $linkTitle = (string) ($_POST['link_title'] ?? '');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -26,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $directory=__DIR__.'/../uploads/posts/'.date('Y/m'); if(!is_dir($directory)&&!mkdir($directory,0755,true)) throw new RuntimeException('The upload folder could not be created.'); $filename=bin2hex(random_bytes(16)).$extension; $target=$directory.'/'.$filename; if(!move_uploaded_file($upload['tmp_name'],$target)) throw new RuntimeException('The upload could not be saved.'); $savedPath='uploads/posts/'.date('Y/m').'/'.$filename;
         }
         $linkUrl = null; $domain = null; if ($hasLink) { if (strlen($link)>2048 || !filter_var($link,FILTER_VALIDATE_URL)) throw new RuntimeException('Enter a valid http or https link up to 2048 characters.'); $scheme=strtolower((string)parse_url($link,PHP_URL_SCHEME)); $domain=(string)parse_url($link,PHP_URL_HOST); if(!in_array($scheme,['http','https'],true)||$domain==='') throw new RuntimeException('Only http and https links are allowed.'); $linkUrl=$link; if(strlen($linkTitle)>255) throw new RuntimeException('Link title must be 255 characters or fewer.'); }
-        $db=getDB(); $db->beginTransaction(); $insert=$db->prepare('INSERT INTO posts (user_id, content, media_url, media_type, media_mime, media_size, media_alt, link_url, link_title, link_domain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'); $insert->execute([$user['id'], $caption !== '' ? $caption : null, $savedPath, $mediaType, $mediaMime ?: ($mime ?? null), $mediaSize, $mediaAlt, $linkUrl, $linkTitle !== '' ? $linkTitle : null, $domain]); $db->commit(); redirect('index.php');
+        $db=getDB(); $db->beginTransaction(); $insert=$db->prepare('INSERT INTO posts (user_id, content, media_url, media_type, media_mime, media_size, media_alt, link_url, link_title, link_domain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'); $insert->execute([$user['id'], $caption !== '' ? $caption : null, $savedPath, $mediaType, $mediaMime ?: ($mime ?? null), $mediaSize, $mediaAlt, $linkUrl, $linkTitle !== '' ? $linkTitle : null, $domain]); $postId=(int)$db->lastInsertId(); storePostTopics($postId, extractTopics($caption)); updateInterest((int)$user['id'], extractTopics($caption), 2); $db->commit(); redirect('index.php');
     } catch (Throwable $error) { if (isset($db) && $db instanceof PDO && $db->inTransaction()) $db->rollBack(); if ($savedPath) cleanupPostMedia($savedPath); $postMessage=$error->getMessage(); }
 }
 ?>

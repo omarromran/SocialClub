@@ -19,6 +19,7 @@ $features = [
     ['likes', 'Likes', 'Like and unlike posts.'], ['shares', 'Shares', 'Share posts into messages.'],
     ['messaging', 'Messaging', 'Send direct messages.'], ['search', 'Search', 'Search people and posts.'],
     ['follow', 'Following', 'Follow other members.'], ['media_uploads', 'Media uploads', 'Upload media attachments.'],
+    ['recommendations', 'Recommendations', 'Personalized For you feed and suggestions.'],
 ];
 
 try {
@@ -68,7 +69,7 @@ try {
     $likeInsert = $db->prepare('INSERT IGNORE INTO likes (user_id, post_id, created_at) VALUES (?, ?, ?)');
     $commentInsert = $db->prepare('INSERT INTO comments (user_id, post_id, content, created_at) VALUES (?, ?, ?, ?)');
     $shareInsert = $db->prepare('INSERT INTO shares (user_id, post_id, created_at) VALUES (?, ?, ?)');
-    $searchInsert = $db->prepare('INSERT INTO searches (user_id, term, created_at) VALUES (?, ?, ?)');
+    $searchInsert = $db->prepare('INSERT INTO searches (user_id, query, created_at) VALUES (?, ?, ?)');
     foreach ($postIds as $index => $postId) {
         $likeInsert->execute([$demoUsers[($index + 1) % 5], $postId, date('Y-m-d H:i:s', strtotime('-' . $index . ' days'))]);
         if ($index % 2 === 0) $commentInsert->execute([$demoUsers[($index + 2) % 5], $postId, 'A useful demo reply.', date('Y-m-d H:i:s', strtotime('-' . $index . ' days'))]);

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/recommendation.php';
 $user = requireLogin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf($_POST['csrf'] ?? null)) {
@@ -80,9 +81,11 @@ if ($action === 'like') {
     if ($likeQuery->fetch()) {
         $delete = $db->prepare('DELETE FROM likes WHERE user_id = ? AND post_id = ?');
         $delete->execute([$user['id'], $postId]);
+        updateInterest((int)$user['id'], postTopics($postId), -1);
     } else {
         $insert = $db->prepare('INSERT INTO likes (user_id, post_id) VALUES (?, ?)');
         $insert->execute([$user['id'], $postId]);
+        updateInterest((int)$user['id'], postTopics($postId), 1);
         if ((int) $post['user_id'] !== (int) $user['id']) {
             $notification = $db->prepare('INSERT INTO notifications (user_id, type, from_user_id, post_id) VALUES (?, ?, ?, ?)');
             $notification->execute([$post['user_id'], 'like', $user['id'], $postId]);
@@ -98,6 +101,7 @@ if ($action === 'comment') {
     }
     $insert = $db->prepare('INSERT INTO comments (user_id, post_id, content) VALUES (?, ?, ?)');
     $insert->execute([$user['id'], $postId, $comment]);
+    updateInterest((int)$user['id'], postTopics($postId), 3);
     if ((int) $post['user_id'] !== (int) $user['id']) {
         $notification = $db->prepare('INSERT INTO notifications (user_id, type, from_user_id, post_id) VALUES (?, ?, ?, ?)');
         $notification->execute([$post['user_id'], 'comment', $user['id'], $postId]);
@@ -107,6 +111,7 @@ if ($action === 'comment') {
 if ($action === 'share') {
     $insert = $db->prepare('INSERT INTO shares (user_id, post_id) VALUES (?, ?)');
     $insert->execute([$user['id'], $postId]);
+    updateInterest((int)$user['id'], postTopics($postId), 4);
 }
 
 if ($action === 'delete') {

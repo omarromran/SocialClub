@@ -112,7 +112,7 @@ CREATE TABLE notifications (
 CREATE TABLE searches (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
-  term VARCHAR(100) NOT NULL,
+  query VARCHAR(100) NOT NULL,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_searches_user (user_id, created_at)
@@ -120,9 +120,24 @@ CREATE TABLE searches (
 
 CREATE TABLE user_interests (
   user_id INT NOT NULL,
-  interest VARCHAR(50) NOT NULL,
-  PRIMARY KEY (user_id, interest),
+  topic VARCHAR(50) NOT NULL,
+  weight DECIMAL(8,2) NOT NULL DEFAULT 0,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, topic), INDEX idx_interests_user_weight (user_id, weight),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE post_topics (
+  post_id INT NOT NULL, topic VARCHAR(50) NOT NULL,
+  PRIMARY KEY (post_id, topic), INDEX idx_post_topics_topic (topic),
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE hidden_posts (
+  user_id INT NOT NULL, post_id INT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, post_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
 );
 
 CREATE TABLE features (
@@ -193,4 +208,5 @@ INSERT INTO features (name, feature_key, label, description, is_enabled) VALUES
   ('messaging', 'messaging', 'Messaging', 'Send direct messages.', 1),
   ('search', 'search', 'Search', 'Search people and posts.', 1),
   ('follow', 'follow', 'Following', 'Follow other members.', 1),
-  ('media_uploads', 'media_uploads', 'Media uploads', 'Upload media attachments.', 1);
+  ('media_uploads', 'media_uploads', 'Media uploads', 'Upload media attachments.', 1),
+  ('recommendations', 'recommendations', 'Recommendations', 'Personalized For you feed and suggestions.', 1);

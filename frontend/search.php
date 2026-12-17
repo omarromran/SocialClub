@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/recommendation.php';
 $user = requireLogin();
 requireFeature('search');
 
@@ -9,8 +10,9 @@ $posts = [];
 
 if ($term !== '') {
     $term = mb_substr($term, 0, 100);
-    $searchLog = getDB()->prepare('INSERT INTO searches (user_id, term) VALUES (?, ?)');
+    $searchLog = getDB()->prepare('INSERT INTO searches (user_id, query) VALUES (?, ?)');
     $searchLog->execute([$user['id'], $term]);
+    updateInterest((int)$user['id'], extractTopics($term), 2);
     $searchTerm = '%' . $term . '%';
 
     $userQuery = getDB()->prepare(
