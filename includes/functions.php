@@ -106,6 +106,28 @@ function requireFeature(string $key): void
     exit;
 }
 
+function getFollowState(int $viewerId, int $targetId): string
+{
+    if ($viewerId === $targetId) return 'self';
+    $query = getDB()->prepare('SELECT status FROM follows WHERE follower_id = ? AND following_id = ? LIMIT 1');
+    $query->execute([$viewerId, $targetId]);
+    $status = $query->fetchColumn();
+    return $status === 'accepted' ? 'following' : ($status === 'pending' ? 'pending' : 'none');
+}
+
+function canViewUserContent(int $viewerId, int $ownerId): bool
+{
+    if ($viewerId === $ownerId) return true;
+    $db = getDB();
+    $viewer = $db->prepare('SELECT role, status FROM users WHERE id = ? LIMIT 1'); $viewer->execute([$viewerId]); $viewerRow = $viewer->fetch();
+    if ($viewerRow && $viewerRow['status'] === 'active' && $viewerRow['role'] === 'admin') return true;
+    $owner = $db->prepare('SELECT is_private, role, status FROM users WHERE id = ? LIMIT 1');
+    $owner->execute([$ownerId]); $row = $owner->fetch();
+    if (!$row || $row['status'] !== 'active') return false;
+    if ($row['role'] === 'admin' || !(int) $row['is_private']) return true;
+    return getFollowState($viewerId, $ownerId) === 'following';
+}
+
 function renderReportForm(string $targetType, int $targetId, string $returnTo = 'index.php'): string
 {
     return '<form class="report-form" method="post" action="report-actions.php">'

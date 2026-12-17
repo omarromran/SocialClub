@@ -13,10 +13,12 @@ if (!$profileUser) {
 }
 
 $isOwnProfile = (int) $profileUser['id'] === (int) $user['id'];
-$followerQuery = getDB()->prepare('SELECT COUNT(*) FROM follows WHERE following_id = ? AND status = ?');
+$canViewProfile = canViewUserContent((int) $user['id'], (int) $profileUser['id']);
+$followState = getFollowState((int) $user['id'], (int) $profileUser['id']);
+$followerQuery = getDB()->prepare('SELECT COUNT(*) FROM follows f INNER JOIN users u ON u.id=f.follower_id WHERE f.following_id = ? AND f.status = ? AND u.status = "active"');
 $followerQuery->execute([$profileUser['id'], 'accepted']);
 $followerCount = (int) $followerQuery->fetchColumn();
-$followingQuery = getDB()->prepare('SELECT COUNT(*) FROM follows WHERE follower_id = ? AND status = ?');
+$followingQuery = getDB()->prepare('SELECT COUNT(*) FROM follows f INNER JOIN users u ON u.id=f.following_id WHERE f.follower_id = ? AND f.status = ? AND u.status = "active"');
 $followingQuery->execute([$profileUser['id'], 'accepted']);
 $followingCount = (int) $followingQuery->fetchColumn();
 
@@ -69,8 +71,8 @@ $profilePosts = $postQuery->fetchAll();
                             <form method="post" action="follow-actions.php">
                                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                                 <input type="hidden" name="target_id" value="<?= (int) $profileUser['id'] ?>">
-                                <input type="hidden" name="action" value="<?= $isFollowing ? 'unfollow' : 'follow' ?>">
-                                <button class="btn" type="submit"><?= $isFollowing ? 'Following' : 'Follow' ?></button>
+                                <input type="hidden" name="action" value="<?= $followState === 'following' ? 'unfollow' : ($followState === 'pending' ? 'cancel_request' : 'follow') ?>">
+                                <button class="btn" type="submit"><?= $followState === 'following' ? 'Following' : ($followState === 'pending' ? 'Requested' : 'Follow') ?></button>
                             </form>
                         <?php endif; ?>
                     </div>
@@ -87,7 +89,9 @@ $profilePosts = $postQuery->fetchAll();
                         <button class="profile-stat" id="followers-button" type="button"><strong id="follower-count"><?= $followerCount ?></strong> followers</button>
                         <button class="profile-stat" id="following-button" type="button"><strong id="following-count"><?= $followingCount ?></strong> following</button>
                     </div>
+                    <?php if (!$canViewProfile && !$isOwnProfile): ?><div class="empty-state private-account-notice"><strong>This account is private</strong><p>Follow this account to see its posts.</p></div><?php endif; ?>
                 </section>
+                <?php if ($canViewProfile || $isOwnProfile): ?>
                 <section class="feed profile-posts" aria-labelledby="my-posts-title">
                     <h2 id="my-posts-title"><?= $isOwnProfile ? 'My posts' : e($profileUser['username']) . '’s posts' ?></h2>
                     <?php if (!$profilePosts): ?>
@@ -138,10 +142,11 @@ $profilePosts = $postQuery->fetchAll();
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </section>
+                <?php endif; ?>
             </div>
         </main>
     </div>
-    <div class="profile-modal" id="profile-modal" hidden>
+    <div class="profile-modal" id="profile-modal" hidden data-user-id="<?= (int) $profileUser['id'] ?>" data-own-profile="<?= $isOwnProfile ? '1' : '0' ?>" data-csrf="<?= e(csrfToken()) ?>">
         <div class="profile-modal__backdrop" data-modal-close></div>
         <section class="profile-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
             <div class="profile-modal__header">

@@ -9,12 +9,13 @@ $sharedPostId = filter_var($_GET['share_post'] ?? $_POST['shared_post_id'] ?? nu
 $sharedPost = null;
 if ($sharedPostId) {
     $sharedQuery = $db->prepare(
-        'SELECT p.id, p.content, u.username, u.avatar FROM posts p
+        'SELECT p.id, p.user_id, p.content, u.username, u.avatar FROM posts p
          INNER JOIN users u ON u.id = p.user_id
          WHERE p.id = ? AND p.is_hidden = 0 AND p.is_removed = 0 AND u.status = "active" LIMIT 1'
     );
     $sharedQuery->execute([$sharedPostId]);
     $sharedPost = $sharedQuery->fetch();
+    if ($sharedPost && !canViewUserContent((int) $user['id'], (int) $sharedPost['user_id'])) { $sharedPost = null; $sharedPostId = null; }
     if (!$sharedPost) {
         $sharedPostId = null;
     }
@@ -139,11 +140,11 @@ foreach ($thread as &$message) {
     $message['shared_username'] = null;
     if (preg_match('/^Shared post from @([A-Za-z0-9_]+): (.*) \[post #(\d+)\]$/s', $message['content'], $sharedMatch)) {
         $sharedPosterQuery = $db->prepare(
-            'SELECT u.username FROM posts p INNER JOIN users u ON u.id = p.user_id WHERE p.id = ? AND p.is_removed = 0 AND u.status = "active" LIMIT 1'
+            'SELECT p.user_id, u.username FROM posts p INNER JOIN users u ON u.id = p.user_id WHERE p.id = ? AND p.is_removed = 0 AND u.status = "active" LIMIT 1'
         );
             $sharedPosterQuery->execute([(int) $sharedMatch[3]]);
         $sharedPoster = $sharedPosterQuery->fetch();
-        if ($sharedPoster) {
+        if ($sharedPoster && canViewUserContent((int) $user['id'], (int) $sharedPoster['user_id'])) {
             $message['shared_username'] = $sharedPoster['username'];
             $message['shared_content'] = $sharedMatch[2];
             $message['shared_post_id'] = (int) $sharedMatch[3];

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 $user = requireLogin();
+$tab = ($_GET['tab'] ?? 'for-you') === 'following' ? 'following' : 'for-you';
 
 $postQuery = getDB()->prepare(
     'SELECT p.id, p.user_id, p.content, p.created_at, u.username, u.avatar,
@@ -11,9 +12,11 @@ $postQuery = getDB()->prepare(
      FROM posts p
      INNER JOIN users u ON u.id = p.user_id
      WHERE p.is_hidden = 0 AND p.is_removed = 0 AND u.status = "active"
+       AND (u.is_private = 0 OR u.id = ? OR u.role = "admin" OR EXISTS (SELECT 1 FROM follows vf WHERE vf.follower_id = ? AND vf.following_id = u.id AND vf.status = "accepted"))
+       AND (? = "for-you" OR p.user_id = ? OR EXISTS (SELECT 1 FROM follows ff WHERE ff.follower_id = ? AND ff.following_id = p.user_id AND ff.status = "accepted"))
      ORDER BY p.created_at DESC'
 );
-$postQuery->execute([$user['id']]);
+$postQuery->execute([$user['id'], $user['id'], $tab, $user['id'], $user['id']]);
 $posts = $postQuery->fetchAll();
 ?>
 <!doctype html>
@@ -34,14 +37,14 @@ $posts = $postQuery->fetchAll();
           <p class="eyebrow">Your community</p><h1 id="page-title">Home</h1>
           <a class="icon-button" href="settings.php" aria-label="Open settings">⚙</a>
         </header>
-        <nav class="feed-tabs" aria-label="Feed views"><a class="feed-tab is-active" href="index.php">For you</a><a class="feed-tab" href="index.php">Following</a></nav>
+        <nav class="feed-tabs" aria-label="Feed views"><a class="feed-tab<?= $tab === 'for-you' ? ' is-active' : '' ?>" href="index.php?tab=for-you">For you</a><a class="feed-tab<?= $tab === 'following' ? ' is-active' : '' ?>" href="index.php?tab=following">Following</a></nav>
         <?php if (featureEnabled('posting')): ?><section class="composer-card" aria-label="Create a post">
           <div class="composer-avatar" aria-label="Your profile picture"><?= e(strtoupper(substr($user['username'], 0, 1))) ?></div>
           <div><p class="composer-prompt">What’s happening?</p><a class="composer-action" href="newPost.php">Start a post <span>→</span></a></div>
         </section><?php endif; ?>
         <?php if (!$posts): ?>
-          <section class="empty-state feed-empty" aria-live="polite">
-            <strong>Your feed is ready for its first post.</strong>
+            <section class="empty-state feed-empty" aria-live="polite">
+            <strong><?= $tab === 'following' ? 'Follow people to see their posts here.' : 'Your feed is ready for its first post.' ?></strong>
             <a class="btn" href="newPost.php">Create your first post</a>
           </section>
         <?php endif; ?>

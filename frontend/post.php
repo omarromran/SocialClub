@@ -20,6 +20,10 @@ if (!$post) {
     http_response_code(404);
     exit('Post not found.');
 }
+if (!canViewUserContent((int) $user['id'], (int) $post['user_id'])) {
+    http_response_code(403);
+    exit('This account is private. Follow the account to view this post.');
+}
 
 $commentQuery = $db->prepare(
     'SELECT c.id, c.content, c.created_at, u.username, u.avatar

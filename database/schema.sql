@@ -11,7 +11,7 @@ CREATE TABLE users (
   status ENUM('active','suspended') DEFAULT 'active',
   bio VARCHAR(255),
   avatar VARCHAR(255),
-  is_private TINYINT(1) DEFAULT 0,
+  is_private TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -41,6 +41,8 @@ CREATE TABLE follows (
   FOREIGN KEY (follower_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (following_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_follows_following (following_id)
+  ,INDEX idx_follows_followed_status (following_id, status)
+  ,INDEX idx_follows_follower_status (follower_id, status)
 );
 
 CREATE TABLE likes (
@@ -92,7 +94,7 @@ CREATE TABLE messages (
 CREATE TABLE notifications (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
-  type ENUM('like','comment','follow','request','message') NOT NULL,
+  type ENUM('like','comment','follow','follow_request','follow_accepted','request','message') NOT NULL,
   from_user_id INT,
   post_id INT,
   is_read TINYINT(1) DEFAULT 0,

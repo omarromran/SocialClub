@@ -1,6 +1,21 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 $user = requireLogin();
+$db = getDB();
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'privacy') {
+    if (!verifyCsrf($_POST['csrf'] ?? null)) jsonResponse(['error' => 'Invalid request.'], 403);
+    $private = filter_var($_POST['is_private'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 1]]);
+    if ($private === false) jsonResponse(['error' => 'Invalid privacy setting.'], 422);
+    try {
+        $db->beginTransaction();
+        $db->prepare('UPDATE users SET is_private = ? WHERE id = ?')->execute([$private, $user['id']]);
+        if (!$private) {
+            $db->prepare('UPDATE follows SET status = "accepted" WHERE following_id = ? AND status = "pending"')->execute([$user['id']]);
+            $db->prepare('DELETE FROM notifications WHERE user_id = ? AND type = "follow_request"')->execute([$user['id']]);
+        }
+        $db->commit(); jsonResponse(['ok' => true, 'is_private' => (bool) $private]);
+    } catch (Throwable $error) { if ($db->inTransaction()) $db->rollBack(); jsonResponse(['error' => 'Unable to update privacy settings.'], 500); }
+}
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -34,7 +49,7 @@ $user = requireLogin();
                         </div>
                         <label class="settings-switch-row" for="private-account">
                             <span><strong>Private account</strong><span class="settings-help">Only people you approve can follow you and see your posts.</span></span>
-                            <input class="settings-switch" id="private-account" type="checkbox" aria-describedby="privacy-status">
+                            <input class="settings-switch" id="private-account" type="checkbox" aria-describedby="privacy-status" <?= !empty($user['is_private']) ? 'checked' : '' ?> data-csrf="<?= e(csrfToken()) ?>">
                         </label>
                         <p class="settings-status" id="privacy-status" role="status" aria-live="polite"></p>
 

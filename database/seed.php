@@ -47,6 +47,14 @@ try {
         $demoInsert->execute(['member' . $i, 'member' . $i . '@socialclub.test', password_hash('Member@123', PASSWORD_DEFAULT), 'user', date('Y-m-d H:i:s', strtotime('-' . ($i * 3) . ' days'))]);
         $demoUsers[] = (int) $db->lastInsertId();
     }
+    $db->prepare('UPDATE users SET is_private = 1 WHERE id IN (?, ?)')->execute([$demoUsers[1], $demoUsers[3]]);
+    $followInsert = $db->prepare('INSERT INTO follows (follower_id, following_id, status) VALUES (?, ?, ?)');
+    $followInsert->execute([$demoUsers[0], $demoUsers[1], 'pending']);
+    $followInsert->execute([$demoUsers[2], $demoUsers[1], 'pending']);
+    $followInsert->execute([$demoUsers[0], $demoUsers[2], 'accepted']);
+    $notificationInsert = $db->prepare('INSERT INTO notifications (user_id, type, from_user_id) VALUES (?, ?, ?)');
+    $notificationInsert->execute([$demoUsers[1], 'follow_request', $demoUsers[0]]);
+    $notificationInsert->execute([$demoUsers[1], 'follow_request', $demoUsers[2]]);
     $postInsert = $db->prepare('INSERT INTO posts (user_id, content, created_at) VALUES (?, ?, ?)');
     $postIds = [];
     for ($i = 0; $i < 15; $i++) {

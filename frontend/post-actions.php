@@ -22,6 +22,9 @@ if (!$post) {
     http_response_code(404);
     exit('Post not found.');
 }
+if (!canViewUserContent((int) $user['id'], (int) $post['user_id']) && (int) $post['user_id'] !== (int) $user['id']) {
+    http_response_code(403); exit('This account is private.');
+}
 if (in_array($action, ['like', 'comment', 'share'], true)) {
     requireFeature($action === 'share' ? 'shares' : $action . 's');
 }

@@ -31,11 +31,11 @@ if ($term !== '') {
             EXISTS(SELECT 1 FROM likes own_l WHERE own_l.post_id = p.id AND own_l.user_id = ?) AS liked
          FROM posts p
          INNER JOIN users u ON u.id = p.user_id
-         WHERE p.is_hidden = 0 AND p.is_removed = 0 AND u.status = ? AND (p.content LIKE ? OR u.username LIKE ?)
+         WHERE p.is_hidden = 0 AND p.is_removed = 0 AND u.status = ? AND (u.is_private = 0 OR u.id = ? OR u.role = "admin" OR EXISTS (SELECT 1 FROM follows vf WHERE vf.follower_id = ? AND vf.following_id = u.id AND vf.status = "accepted")) AND (p.content LIKE ? OR u.username LIKE ?)
          ORDER BY p.created_at DESC
          LIMIT 50'
     );
-    $postQuery->execute([$user['id'], 'active', $searchTerm, $searchTerm]);
+    $postQuery->execute([$user['id'], 'active', $user['id'], $user['id'], $searchTerm, $searchTerm]);
     $posts = $postQuery->fetchAll();
 }
 ?>

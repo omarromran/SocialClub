@@ -2,6 +2,10 @@
 require_once __DIR__ . '/../includes/auth.php';
 $user = requireLogin();
 $db = getDB();
+$requestQuery = $db->prepare('SELECT f.follower_id, u.username, u.avatar FROM follows f INNER JOIN users u ON u.id=f.follower_id WHERE f.following_id=? AND f.status="pending" AND u.status="active" ORDER BY f.created_at DESC');
+$requestQuery->execute([$user['id']]); $followRequests = $requestQuery->fetchAll();
+$acceptedQuery = $db->prepare('SELECT n.created_at, u.username FROM notifications n INNER JOIN users u ON u.id=n.from_user_id WHERE n.user_id=? AND n.type="follow_accepted" AND u.status="active" ORDER BY n.created_at DESC LIMIT 20');
+$acceptedQuery->execute([$user['id']]); $acceptedNotifications = $acceptedQuery->fetchAll();
 
 $activityQuery = $db->prepare(
     '(SELECT CONCAT("follow-", f.follower_id, "-", f.following_id, "-", f.created_at) AS activity_id,
@@ -73,6 +77,8 @@ $markRead->execute([$user['id']]);
       <div class="app-main__content">
         <section class="page-panel activity-panel">
           <h1 class="page-panel__title">Activity</h1>
+          <?php if ($followRequests): ?><section class="activity-requests" aria-labelledby="requests-title"><h2 id="requests-title">Follow requests</h2><?php foreach ($followRequests as $request): ?><article class="activity-item"><div class="activity-content"><p><strong>@<?= e($request['username']) ?></strong> wants to follow you.</p><form class="activity-request-actions" method="post" action="follow-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="target_id" value="<?= (int)$request['follower_id'] ?>"><button class="btn" name="action" value="accept_request" type="submit">Accept</button><button class="btn btn--outline" name="action" value="reject_request" type="submit">Reject</button></form></div></article><?php endforeach; ?></section><?php endif; ?>
+          <?php foreach ($acceptedNotifications as $accepted): ?><p class="activity-item"><span class="activity-content"><a href="profile.php?user=<?= rawurlencode($accepted['username']) ?>">@<?= e($accepted['username']) ?></a> accepted your follow request.</span></p><?php endforeach; ?>
           <?php if (!$notifications): ?>
             <p class="empty-state">Your activity will appear here.</p>
           <?php else: ?>
