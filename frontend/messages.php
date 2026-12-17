@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/recommender.php';
 $user = requireLogin();
 requireFeature('messaging');
 $db = getDB();
@@ -55,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $insert->execute([$user['id'], $recipient['id'], $content]);
             $shareInsert = $db->prepare('INSERT INTO shares (user_id, post_id) VALUES (?, ?)');
             $shareInsert->execute([$user['id'], $sharedPostId]);
+            try { updatePersona((int) $user['id'], $sharedPostId, 4); } catch (Throwable $error) { error_log('Recommendation share hook: ' . $error->getMessage()); }
             redirect('messages.php?with=' . rawurlencode($recipient['username']));
         } elseif ($content === '') {
             $messageError = 'Write a message before sending.';

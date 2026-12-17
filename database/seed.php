@@ -58,9 +58,17 @@ try {
     $notificationInsert->execute([$demoUsers[1], 'follow_request', $demoUsers[2]]);
     $postInsert = $db->prepare('INSERT INTO posts (user_id, content, created_at) VALUES (?, ?, ?)');
     $postIds = [];
-    for ($i = 0; $i < 15; $i++) {
+    $topics = [
+        ['sports', 'football', 'Training tips for the weekend match #sports #football'],
+        ['food', 'cooking', 'A simple recipe for a warm family dinner #food #cooking'],
+        ['tech', 'php', 'Building a faster PHP app with clean database queries #tech #php'],
+        ['travel', 'adventure', 'A quiet travel guide to places worth exploring #travel #adventure'],
+        ['music', 'guitar', 'Practicing a new melody and sharing the playlist #music #guitar'],
+    ];
+    for ($i = 0; $i < 25; $i++) {
         $owner = $demoUsers[$i % count($demoUsers)];
-        $postInsert->execute([$owner, 'Demo community update #' . ($i + 1), date('Y-m-d H:i:s', strtotime('-' . ($i * 2) . ' days'))]);
+        $topic = $topics[$i % count($topics)];
+        $postInsert->execute([$owner, $topic[2] . ' Demo post #' . ($i + 1), date('Y-m-d H:i:s', strtotime('-' . ($i * 2) . ' hours'))]);
         $postIds[] = (int) $db->lastInsertId();
     }
     $linkPostInsert = $db->prepare('INSERT INTO posts (user_id, content, link_url, link_title, link_domain, created_at) VALUES (?, ?, ?, ?, ?, ?)');

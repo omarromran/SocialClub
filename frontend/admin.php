@@ -1,8 +1,15 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/analytics.php';
+require_once __DIR__ . '/../includes/algorithm_lab.php';
 $user = requireAdmin();
 $db = getDB();
+$labUsers = labUsers($db); $labTruth = labGroundTruth(); $labStats = labStats($db);
+$labUserId = (int) ($_GET['lab_user'] ?? ($labUsers[0]['id'] ?? 0));
+$labUserIds = array_map('intval', array_column($labUsers, 'id'));
+if (!in_array($labUserId, $labUserIds, true)) $labUserId = (int)($labUsers[0]['id'] ?? 0);
+$labFeed = $labUserId ? getRecommendedFeed($labUserId, max(1, (int)($_GET['lab_page'] ?? 1))) : [];
+$labPersonaQuery = $db->prepare('SELECT vector, interaction_count FROM user_persona WHERE user_id=?'); $labPersonaQuery->execute([$labUserId]); $labPersona = $labPersonaQuery->fetch();
 $features = $db->query('SELECT feature_key, label, description, is_enabled, updated_at, updated_by FROM features ORDER BY label')->fetchAll();
 $trendRange = in_array($_GET['range'] ?? '7', ['7', '30', 'all'], true) ? $_GET['range'] : '7';
 $overview = analyticsOverview($trendRange);
@@ -92,7 +99,7 @@ function adminPageUrl(array $changes = []): string
     <aside class="admin-side">
       <a class="app-brand admin-logo" href="index.php">The Social Club</a>
       <nav class="admin-nav" aria-label="Admin sections">
-        <a href="#users">Manage users</a><a href="#content">Moderate content</a><a href="#features">Manage features</a><a href="#trends">Analyze trends</a><a href="#trending-topics">Trending topics</a><a href="#notice">System post</a>
+        <a href="#users">Manage users</a><a href="#content">Moderate content</a><a href="#features">Manage features</a><a href="#trends">Analyze trends</a><a href="#algorithm-lab">Algorithm Lab</a><a href="#trending-topics">Trending topics</a><a href="#notice">System post</a>
       </nav>
       <div class="admin-side__foot"><form method="post" action="logout.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><button class="btn" type="submit">Log out</button></form></div>
     </aside>
@@ -120,6 +127,11 @@ function adminPageUrl(array $changes = []): string
       <section class="panel" id="notice"><h2>System post</h2><p class="lede">If people cannot log in or post, publish a site-wide notice from here. It is saved as a system post.</p><form class="notice-form" action="#notice" method="get"><label class="field">Notice<textarea name="caption" maxlength="500" required placeholder="We're fixing login issues. Hang tight — your posts are safe."></textarea></label><label class="field">Optional image<input type="file" name="image" accept="image/*"></label><button class="btn" type="submit" disabled>Publish notice</button></form><ul class="cards"><li>No system posts loaded.</li></ul></section>
     <?php if ($contentTab === 'feedback'): ?><section class="panel" id="feedback-admin"><h2>Feedback</h2><div class="moderation-list"><?php foreach ($feedback as $item): ?><article class="moderation-item"><div><strong><?= e(ucfirst($item['category'])) ?> · @<?= e($item['username'] ?? 'deleted user') ?></strong><time><?= e(date('M j, Y · H:i', strtotime($item['created_at']))) ?></time><p><?= nl2br(e($item['message'])) ?></p><small><?= e(ucfirst($item['status'])) ?></small></div><?php if ($item['status'] !== 'resolved'): ?><form method="post" action="admin-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="target_id" value="<?= (int) $item['id'] ?>"><button class="chip" name="action" value="<?= $item['status'] === 'new' ? 'read_feedback' : 'resolve_feedback' ?>" type="submit"><?= $item['status'] === 'new' ? 'Mark read' : 'Resolve' ?></button></form><?php endif; ?></article><?php endforeach; ?><?php if (!$feedback): ?><p class="empty-state">No feedback found.</p><?php endif; ?></div></section><?php endif; ?>
       <section class="panel" id="trending-topics"><h2>Trending topics</h2><p class="lede">Top topics by post count and engagement in the selected range.</p><ul class="rank"><?php foreach ($trendingTopics as $row): ?><li><span>#<?= e($row['topic']) ?></span><strong><?= (int)$row['posts'] ?> posts · <?= (int)$row['engagement'] ?> engagement</strong></li><?php endforeach; ?><?php if (!$trendingTopics): ?><li>No topic data for this period.</li><?php endif; ?></ul></section>
+      <section class="panel" id="algorithm-lab"><h2>Algorithm Lab</h2><p class="lede">Inspect the recommender on demo users. Only “Apply for real” changes a persona.</p>
+        <form class="toolbar" method="get" action="admin.php#algorithm-lab"><label class="field">Demo user<select name="lab_user"><?php foreach ($labUsers as $labMember): ?><option value="<?= (int)$labMember['id'] ?>"<?= (int)$labMember['id']===$labUserId?' selected':'' ?>><?= e($labMember['username']) ?></option><?php endforeach; ?></select></label><button class="chip" type="submit">Inspect</button></form>
+        <div class="stats"><div class="stat"><strong><?= (int)$labStats['demo_users'] ?></strong><span>Demo users</span></div><div class="stat"><strong><?= (int)$labStats['posts'] ?></strong><span>Posts</span></div><div class="stat"><strong><?= (int)$labStats['likes'] ?></strong><span>Likes</span></div><div class="stat"><strong><?= (int)($labPersona['interaction_count'] ?? 0) ?></strong><span>Interactions</span></div></div>
+        <?php if ($labUserId): ?><p><strong>True interests:</strong> <?= e(implode(', ', $labTruth[(string)$labUserId]['interests'] ?? ['not available'])) ?></p><p><strong>Persona terms:</strong> <?= e(implode(', ', array_keys(array_slice(json_decode((string)($labPersona['vector'] ?? '{}'), true) ?: [], 0, 15, true)))) ?></p>
+        <div class="table-wrap"><table><thead><tr><th>#</th><th>Preview</th><th>Author</th><th>Topic</th><th>Similarity</th><th>Bucket</th><th>Reason</th><th>Action</th></tr></thead><tbody><?php foreach ($labFeed as $position=>$labPost): ?><tr><td><?= $position+1 ?></td><td><?= e(mb_strimwidth((string)($labPost['content'] ?: '[media]'),0,80,'…')) ?></td><td><?= e($labPost['username']) ?></td><td><?= e(labTopic((string)$labPost['content'])) ?></td><td><?= e(number_format((float)($labPost['similarity'] ?? 0),3)) ?></td><td><?= e($labPost['bucket'] ?? '') ?></td><td><?= e($labPost['reason'] ?? '') ?></td><td><form method="post" action="algorithm-lab-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="user_id" value="<?= $labUserId ?>"><input type="hidden" name="post_id" value="<?= (int)$labPost['id'] ?>"><button class="chip" name="action" value="simulate" type="submit">Simulate like</button><button class="chip chip--danger" name="action" value="apply" type="submit" onclick="return confirm('Apply this simulated like to the real persona?')">Apply for real</button></form></td></tr><?php endforeach; ?><?php if (!$labFeed): ?><tr><td colspan="8">No feed data. Run the demo seeder and backfill first.</td></tr><?php endif; ?></tbody></table></div><form method="post" action="algorithm-lab-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="user_id" value="<?= $labUserId ?>"><button class="chip" name="action" value="reset" type="submit">Reset persona view</button></form><?php endif; ?></section>
     </main>
   </div>
 </body>

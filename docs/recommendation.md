@@ -1,21 +1,25 @@
-# Explainable recommendations
+# Content recommendations
 
-The For you feed is a deterministic ranking layer. It uses only local PDO/MySQL data: post age, likes, comments, shares, follows, post topics, privacy state, hidden posts, and the viewer's learned interests.
+The For you feed uses a small, explainable PHP recommender. It has no external API or library dependency.
 
-For each candidate:
+## Pipeline
 
-`score = 1.0 * engagement + 4.0 * interest_match + 3.0 * from_followed_author + 2.0 * friend_of_friend_author + 1.5 * new_post_boost - 0.15 * age_hours`
+1. A post's caption, link title, and image alt text are tokenized into a bag of terms.
+2. `indexPost()` stores an L2-normalized vector and compares it with the latest 500 vectors. The ten highest cosine similarities above `0.05` are stored in both directions in `post_neighbors`.
+3. Likes, comments, shares, post creation, and Not interested update `user_persona`. The previous persona decays by `0.98`, the post vector is multiplied by the event weight, terms below `0.01` are removed, and the result is normalized.
+4. Up to 500 visible posts from the last 30 days are scored by cosine similarity. Followed authors receive `+0.1`, capped at `1`.
+5. Results are placed in LIKED (`>=0.25`), SIMILAR_LESS (`0.05–<0.25`), or EXPLORE (`<0.05` plus engagement or age under 24 hours). The target mix is 60/30/10, interleaved across the page.
 
-`engagement = log(1 + likes + 2*comments + 3*shares) * 3` dampens viral posts. Interest match is the sum of decayed topic weights, capped at 5 (`sum / 5`). Followed authors receive the strongest social signal; friends-of-friends receive a smaller discovery signal. The new-post boost prevents zero-engagement posts from being invisible, while the age penalty keeps the feed fresh.
+For a cold-start user with fewer than five interactions, engagement is `likes + 2*comments + 3*shares`, newest first on ties, and the UI shows a personalization hint.
 
-Interest weights are learned from likes (+1), comments (+3), shares (+4), new posts (+2), searches (+2), follows (+2 for the followed user's top topics), and “Not interested” (-5). Weights are capped at 50 and decay by `0.95^days_since_updated`; values below 0.1 are ignored.
+## Example
 
-The candidate set excludes the viewer's posts, removed/suspended content, already liked/commented posts, hidden posts, and private authors without an accepted follow. Pages use `id DESC` as a stable tiebreaker. Diversity caps each author at two posts and prevents more than three consecutive posts with the same top topic. A user with no interests and no follows gets the trending-style score and a cold-start banner.
+Post A has vector `{football: .8, sports: .6}`. Post B has `{cooking: 1.0}`. A user persona is `{football: .8, sports: .6}`. Cosine(A, persona) is `1.0`, so A is LIKED. Cosine(B, persona) is `0`, so B can only be EXPLORE when it is recent or has engagement. A like contributes `1 * A`; a comment contributes `3 * A`; a share contributes `4 * A`.
 
-Example: post A has engagement 4, interest match 2, followed author 1, age 2 hours: `4 + 8 + 3 + 0 + 1.5 - .3 = 16.2`. Post B has engagement 8, interest match 0, no social relation, age 1 hour: `8 + 0 + 0 + 0 + 1.5 - .15 = 9.35`; A ranks first because personalization is deliberate.
+Visibility excludes own, removed, hidden, already-liked/commented posts, suspended authors, and private accounts without an accepted follow. These checks are applied before scoring.
 
-Suggested users use `mutual follows * 3 + shared topics * 2 + log(1 + followers) * 0.5`, excluding self, admins, suspended users, pending/already-followed users, and blocked users when blocking is added.
+## Limitations and future work
 
-Limitations: this is content and graph based, so it cannot discover latent tastes or solve popularity bias. Future work includes collaborative filtering, embeddings, controlled A/B tests, and a dismissal history for suggestions.
+Bag-of-words ignores meaning and synonyms; media-only posts have weak vectors; brute-force scanning is suitable only for a few thousand posts. Future improvements include sentence embeddings, K-Means topic clusters, approximate nearest neighbors, and a scheduled indexing job. The backfill timing should be recorded during the local 1,000-post benchmark; the implementation is intentionally bounded to 500 candidate rows and 500 neighbor comparisons.
 
-Performance note: run `EXPLAIN` on the query in `includes/recommendation.php` after applying migration 006. The schema includes the post/engagement/follow/topic indexes needed for the seeded workload; benchmark locally with 1,000+ posts because hardware and MySQL configuration affect the 200 ms target.
+Run `php tools/backfill_recommender.php` from the project root after applying the migration.

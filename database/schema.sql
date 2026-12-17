@@ -35,7 +35,7 @@ CREATE TABLE posts (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_posts_created (created_at),
-  INDEX idx_posts_user (user_id)
+  INDEX idx_posts_user (user_id), INDEX idx_posts_user_created (user_id, created_at)
 );
 
 CREATE TABLE follows (
@@ -72,7 +72,7 @@ CREATE TABLE comments (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
-  INDEX idx_comments_post (post_id)
+  INDEX idx_comments_post (post_id), INDEX idx_comments_user_post (user_id, post_id)
 );
 
 CREATE TABLE shares (
@@ -82,7 +82,7 @@ CREATE TABLE shares (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
-  INDEX idx_shares_post (post_id)
+  INDEX idx_shares_post (post_id), INDEX idx_shares_user_post (user_id, post_id)
 );
 
 CREATE TABLE messages (
@@ -124,6 +124,22 @@ CREATE TABLE user_interests (
   weight DECIMAL(8,2) NOT NULL DEFAULT 0,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id, topic), INDEX idx_interests_user_weight (user_id, weight),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE post_vectors (
+  post_id INT PRIMARY KEY, vector JSON NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+);
+CREATE TABLE post_neighbors (
+  post_id INT NOT NULL, neighbor_id INT NOT NULL, similarity DECIMAL(5,4) NOT NULL,
+  PRIMARY KEY (post_id, neighbor_id), INDEX idx_neighbors_neighbor (neighbor_id),
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+  FOREIGN KEY (neighbor_id) REFERENCES posts(id) ON DELETE CASCADE
+);
+CREATE TABLE user_persona (
+  user_id INT PRIMARY KEY, vector JSON NOT NULL, interaction_count INT NOT NULL DEFAULT 0,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/recommender.php';
 $user = requireLogin();
 $db = getDB();
 $postId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
@@ -32,6 +33,7 @@ $commentQuery = $db->prepare(
 );
 $commentQuery->execute([$post['id']]);
 $comments = $commentQuery->fetchAll();
+$similarPosts = featureEnabled('recommendations') ? getSimilarPosts((int) $post['id']) : [];
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -84,6 +86,7 @@ $comments = $commentQuery->fetchAll();
             <button class="btn" type="submit">Comment</button>
           </form>
         </section>
+        <?php if ($similarPosts): ?><section class="similar-posts" aria-labelledby="similar-posts-title"><h2 id="similar-posts-title">Similar posts</h2><?php foreach ($similarPosts as $similar): ?><article class="post-card"><header class="post-card__header"><a class="post-card__author-link" href="profile.php?user=<?= rawurlencode($similar['username']) ?>"><strong><?= e($similar['username']) ?></strong></a></header><p class="post-card__content"><?= nl2br(e($similar['content'])) ?></p><small><?= e(number_format((float)$similar['similarity'], 2)) ?> similarity</small></article><?php endforeach; ?></section><?php endif; ?>
       </div>
     </main>
   </div>

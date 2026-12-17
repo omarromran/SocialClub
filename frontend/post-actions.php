@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/recommendation.php';
+require_once __DIR__ . '/../includes/recommender.php';
 $user = requireLogin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf($_POST['csrf'] ?? null)) {
@@ -81,11 +82,11 @@ if ($action === 'like') {
     if ($likeQuery->fetch()) {
         $delete = $db->prepare('DELETE FROM likes WHERE user_id = ? AND post_id = ?');
         $delete->execute([$user['id'], $postId]);
-        updateInterest((int)$user['id'], postTopics($postId), -1);
+        updateInterest((int)$user['id'], postTopics($postId), -1); try { updatePersona((int)$user['id'], $postId, -1); } catch (Throwable $e) { error_log('Recommendation like hook: ' . $e->getMessage()); }
     } else {
         $insert = $db->prepare('INSERT INTO likes (user_id, post_id) VALUES (?, ?)');
         $insert->execute([$user['id'], $postId]);
-        updateInterest((int)$user['id'], postTopics($postId), 1);
+        updateInterest((int)$user['id'], postTopics($postId), 1); try { updatePersona((int)$user['id'], $postId, 1); } catch (Throwable $e) { error_log('Recommendation like hook: ' . $e->getMessage()); }
         if ((int) $post['user_id'] !== (int) $user['id']) {
             $notification = $db->prepare('INSERT INTO notifications (user_id, type, from_user_id, post_id) VALUES (?, ?, ?, ?)');
             $notification->execute([$post['user_id'], 'like', $user['id'], $postId]);
@@ -101,7 +102,7 @@ if ($action === 'comment') {
     }
     $insert = $db->prepare('INSERT INTO comments (user_id, post_id, content) VALUES (?, ?, ?)');
     $insert->execute([$user['id'], $postId, $comment]);
-    updateInterest((int)$user['id'], postTopics($postId), 3);
+    updateInterest((int)$user['id'], postTopics($postId), 3); try { updatePersona((int)$user['id'], $postId, 3); } catch (Throwable $e) { error_log('Recommendation comment hook: ' . $e->getMessage()); }
     if ((int) $post['user_id'] !== (int) $user['id']) {
         $notification = $db->prepare('INSERT INTO notifications (user_id, type, from_user_id, post_id) VALUES (?, ?, ?, ?)');
         $notification->execute([$post['user_id'], 'comment', $user['id'], $postId]);
@@ -111,7 +112,7 @@ if ($action === 'comment') {
 if ($action === 'share') {
     $insert = $db->prepare('INSERT INTO shares (user_id, post_id) VALUES (?, ?)');
     $insert->execute([$user['id'], $postId]);
-    updateInterest((int)$user['id'], postTopics($postId), 4);
+    updateInterest((int)$user['id'], postTopics($postId), 4); try { updatePersona((int)$user['id'], $postId, 4); } catch (Throwable $e) { error_log('Recommendation share hook: ' . $e->getMessage()); }
 }
 
 if ($action === 'delete') {

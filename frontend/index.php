@@ -1,16 +1,16 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/recommendation.php';
+require_once __DIR__ . '/../includes/recommender.php';
 $user = requireLogin();
 $tab = ($_GET['tab'] ?? 'for-you') === 'following' ? 'following' : 'for-you';
 $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT); $page = $page && $page > 0 ? min($page, 1000000) : 1;
 
 $coldStart = false;
 if ($tab === 'for-you' && featureEnabled('recommendations')) {
-    $interestCheck = getDB()->prepare('SELECT COUNT(*) FROM user_interests WHERE user_id=? AND weight>=.1'); $interestCheck->execute([$user['id']]);
-    $followCheck = getDB()->prepare("SELECT COUNT(*) FROM follows WHERE follower_id=? AND status='accepted'"); $followCheck->execute([$user['id']]);
-    $coldStart = !(int)$interestCheck->fetchColumn() && !(int)$followCheck->fetchColumn();
-    $posts = getForYouFeed((int)$user['id'], $page);
+    $personaCheck = getDB()->prepare('SELECT interaction_count FROM user_persona WHERE user_id=?'); $personaCheck->execute([$user['id']]);
+    $coldStart = (int)($personaCheck->fetchColumn() ?: 0) < 5;
+    $posts = getRecommendedFeed((int)$user['id'], $page);
 } else {
 
 $postQuery = getDB()->prepare(
@@ -50,7 +50,7 @@ $suggestions = featureEnabled('recommendations') ? getSuggestedUsers((int)$user[
           <a class="icon-button" href="settings.php" aria-label="Open settings">⚙</a>
         </header>
         <nav class="feed-tabs" aria-label="Feed views"><a class="feed-tab<?= $tab === 'for-you' ? ' is-active' : '' ?>" href="index.php?tab=for-you">For you</a><a class="feed-tab<?= $tab === 'following' ? ' is-active' : '' ?>" href="index.php?tab=following">Following</a></nav>
-        <?php if ($coldStart): ?><p class="feed-notice" role="status">Follow people and like posts to personalize your feed.</p><?php endif; ?>
+        <?php if ($coldStart): ?><p class="feed-notice" role="status">Like and follow to personalize your feed.</p><?php endif; ?>
         <?php if (featureEnabled('posting')): ?><section class="composer-card" aria-label="Create a post">
           <div class="composer-avatar" aria-label="Your profile picture"><?= e(strtoupper(substr($user['username'], 0, 1))) ?></div>
           <div><p class="composer-prompt">What’s happening?</p><a class="composer-action" href="newPost.php">Start a post <span>→</span></a></div>
