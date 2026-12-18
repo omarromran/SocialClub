@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../backend/app/Models/auth.php';
 require_once __DIR__ . '/../backend/app/Models/recommendation.php';
+require_once __DIR__ . '/../backend/app/Services/Bm25SearchService.php';
 $user = requireLogin();
 requireFeature('search');
 
@@ -34,11 +35,16 @@ if ($term !== '') {
          FROM posts p
          INNER JOIN users u ON u.id = p.user_id
          WHERE p.is_hidden = 0 AND p.is_removed = 0 AND u.status = ? AND u.role = "user" AND (u.is_private = 0 OR u.id = ? OR EXISTS (SELECT 1 FROM follows vf WHERE vf.follower_id = ? AND vf.following_id = u.id AND vf.status = "accepted")) AND (p.content LIKE ? OR u.username LIKE ?)
-         ORDER BY p.created_at DESC
-         LIMIT 50'
+         ORDER BY p.created_at DESC'
     );
     $postQuery->execute([$user['id'], 'active', $user['id'], $user['id'], $searchTerm, $searchTerm]);
     $posts = $postQuery->fetchAll();
+
+    $rankedIds = (new \SocialClub\Services\Bm25SearchService(dirname(__DIR__)))->rankPostIds(getDB(), $term);
+    if ($rankedIds !== null && $rankedIds !== []) {
+        $posts = \SocialClub\Services\Bm25SearchService::orderRows($posts, $rankedIds);
+    }
+    $posts = array_slice($posts, 0, 50);
 }
 ?>
 <!doctype html>
