@@ -3,14 +3,21 @@ require_once __DIR__ . '/../backend/app/Models/auth.php';
 require_once __DIR__ . '/../backend/app/Models/recommendation.php';
 require_once __DIR__ . '/../backend/app/Models/recommender.php';
 $user = requireLogin(); requireFeature('posting');
-$postMessage = ''; $caption = (string) ($_POST['caption'] ?? ''); $genre = normalizeGenre($_POST['genre'] ?? 'general');
+$postMessage = ''; $caption = (string) ($_POST['caption'] ?? ''); $genre = normalizeGenre($_POST['genre'] ?? 'general'); $linkInput = trim((string) ($_POST['link_url'] ?? ''));
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $caption = trim($caption); $upload = $_FILES['media'] ?? null; $savedPath = null;
     try {
         if (!verifyCsrf($_POST['csrf'] ?? null)) throw new RuntimeException('Invalid request.');
         if (strlen($caption) > 5000) throw new RuntimeException('Posts must be 5000 characters or fewer.');
         $hasUpload = $upload && ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
-        if (!$hasUpload && $caption === '') throw new RuntimeException('Write something or add an attachment before posting.');
+        if (!$hasUpload && $caption === '' && $linkInput === '') throw new RuntimeException('Write something or add an attachment before posting.');
+        $linkUrl = null; $linkTitle = null; $linkDomain = null;
+        if ($linkInput !== '') {
+            $linkUrl = normalizeExternalUrl($linkInput);
+            if ($linkUrl === null) throw new RuntimeException('Links must be valid HTTP or HTTPS URLs without embedded credentials.');
+            $linkDomain = strtolower((string) parse_url($linkUrl, PHP_URL_HOST));
+            $linkTitle = $linkDomain;
+        }
         $mediaType = $mediaMime = $mediaAlt = null; $mediaSize = null;
         if ($hasUpload) {
             requireFeature('media_uploads');
@@ -24,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             else throw new RuntimeException('Use a valid JPG, PNG, GIF, WebP, MP4, or WebM file.');
             $directory=__DIR__.'/../uploads/posts/'.date('Y/m'); if(!is_dir($directory)&&!mkdir($directory,0755,true)) throw new RuntimeException('The upload folder could not be created.'); $filename=bin2hex(random_bytes(16)).$extension; $target=$directory.'/'.$filename; if(!move_uploaded_file($upload['tmp_name'],$target)) throw new RuntimeException('The upload could not be saved.'); $savedPath='uploads/posts/'.date('Y/m').'/'.$filename;
         }
-        $db=getDB(); $db->beginTransaction(); $insert=$db->prepare('INSERT INTO posts (user_id, content, genre, media_url, media_type, media_mime, media_size, media_alt, link_url, link_title, link_domain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'); $insert->execute([$user['id'], $caption !== '' ? $caption : null, $genre, $savedPath, $mediaType, $mediaMime ?: ($mime ?? null), $mediaSize, $mediaAlt, null, null, null]); $postId=(int)$db->lastInsertId(); storePostTopics($postId, extractTopics($caption)); updateInterest((int)$user['id'], extractTopics($caption), 2); $db->commit(); try { indexPost($postId); updatePersona((int)$user['id'], $postId, 2); } catch (Throwable $recommendationError) { error_log('Recommendation post hook: ' . $recommendationError->getMessage()); } redirect('index.php');
+        $db=getDB(); $db->beginTransaction(); $insert=$db->prepare('INSERT INTO posts (user_id, content, genre, media_url, media_type, media_mime, media_size, media_alt, link_url, link_title, link_domain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'); $insert->execute([$user['id'], $caption !== '' ? $caption : null, $genre, $savedPath, $mediaType, $mediaMime ?: ($mime ?? null), $mediaSize, $mediaAlt, $linkUrl, $linkTitle, $linkDomain]); $postId=(int)$db->lastInsertId(); storePostTopics($postId, extractTopics($caption . ' ' . $linkDomain)); updateInterest((int)$user['id'], extractTopics($caption . ' ' . $linkDomain), 2); $db->commit(); try { indexPost($postId); updatePersona((int)$user['id'], $postId, 2); } catch (Throwable $recommendationError) { error_log('Recommendation post hook: ' . $recommendationError->getMessage()); } redirect('index.php');
     } catch (Throwable $error) { if (isset($db) && $db instanceof PDO && $db->inTransaction()) $db->rollBack(); if ($savedPath) cleanupPostMedia($savedPath); $postMessage=$error->getMessage(); }
 }
 ?>
@@ -42,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <form class="page-form post-composer" id="new-post-form" method="post" action="newPost.php" enctype="multipart/form-data">
         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
         <label class="field">Caption<textarea name="caption" rows="6" maxlength="5000" placeholder="What's happening?"><?= e($caption) ?></textarea></label>
+        <label class="field">Link (optional)<input type="url" name="link_url" value="<?= e($linkInput) ?>" maxlength="2048" placeholder="https://example.com/article"></label>
         <label class="field">Genre<select name="genre"><?php foreach (availableGenres() as $genreKey => $genreName): ?><option value="<?= e($genreKey) ?>" <?= $genre === $genreKey ? 'selected' : '' ?>><?= e($genreName) ?></option><?php endforeach; ?></select></label>
         <div class="attachment-choice"><label class="chip">Add media<input type="file" name="media" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"></label></div>
         <label class="field media-alt-field" hidden>Image alt text<input name="media_alt" maxlength="255"></label>

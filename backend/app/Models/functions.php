@@ -5,6 +5,23 @@ function e($str): string
     return htmlspecialchars((string) $str, ENT_QUOTES, 'UTF-8');
 }
 
+/** Validate a user-supplied link without fetching remote content. */
+function normalizeExternalUrl(?string $url): ?string
+{
+    $url = trim((string) $url);
+    if ($url === '' || strlen($url) > 2048 || !filter_var($url, FILTER_VALIDATE_URL)) {
+        return null;
+    }
+
+    $parts = parse_url($url);
+    $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+    if (!in_array($scheme, ['http', 'https'], true) || empty($parts['host']) || isset($parts['user'], $parts['pass'])) {
+        return null;
+    }
+
+    return $url;
+}
+
 // Escape text and link only secure Google or YouTube URLs.
 function renderLinkifiedText($text): string
 {
