@@ -1,9 +1,10 @@
 <?php
-require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../backend/app/Models/auth.php';
+require_once __DIR__ . '/../backend/app/Models/recommendation.php';
 $user = requireLogin();
 
 $requestedUsername = trim($_GET['user'] ?? $user['username']);
-$profileQuery = getDB()->prepare('SELECT * FROM users WHERE username = ? AND status = ? LIMIT 1');
+$profileQuery = getDB()->prepare('SELECT * FROM users WHERE username = ? AND status = ? AND role = "user" LIMIT 1');
 $profileQuery->execute([$requestedUsername, 'active']);
 $profileUser = $profileQuery->fetch();
 
@@ -30,13 +31,13 @@ if (!$isOwnProfile) {
 }
 
 $postQuery = getDB()->prepare(
-    'SELECT p.id, p.user_id, p.content, p.created_at, p.media_url, p.media_type, p.media_mime, p.media_alt, p.link_url, p.link_title, p.link_domain,
+    'SELECT p.id, p.user_id, p.content, p.genre, p.created_at, p.media_url, p.media_type, p.media_mime, p.media_alt, p.link_url, p.link_title, p.link_domain,
         (SELECT COUNT(*) FROM likes l INNER JOIN users like_user ON like_user.id = l.user_id WHERE l.post_id = p.id AND like_user.status = "active") AS like_count,
         (SELECT COUNT(*) FROM comments c INNER JOIN users comment_user ON comment_user.id = c.user_id WHERE c.post_id = p.id AND c.is_removed = 0 AND comment_user.status = "active") AS comment_count,
         (SELECT COUNT(*) FROM shares s INNER JOIN users share_user ON share_user.id = s.user_id WHERE s.post_id = p.id AND share_user.status = "active") AS share_count,
         EXISTS(SELECT 1 FROM likes own_l WHERE own_l.post_id = p.id AND own_l.user_id = ?) AS liked
      FROM posts p
-     WHERE p.user_id = ? AND p.is_hidden = 0 AND p.is_removed = 0 AND EXISTS (SELECT 1 FROM users active_user WHERE active_user.id = p.user_id AND active_user.status = "active")
+     WHERE p.user_id = ? AND p.is_hidden = 0 AND p.is_removed = 0 AND EXISTS (SELECT 1 FROM users active_user WHERE active_user.id = p.user_id AND active_user.status = "active" AND active_user.role = "user")
      ORDER BY p.created_at DESC'
 );
 $postQuery->execute([$user['id'], $profileUser['id']]);
@@ -59,7 +60,7 @@ $profilePosts = $postQuery->fetchAll();
 </head>
 <body>
     <div class="app-shell">
-        <?php require __DIR__ . '/../includes/nav.php'; ?>
+        <?php require __DIR__ . '/../backend/app/Views/partials/nav.php'; ?>
         <main class="app-main">
             <div class="app-main__content">
                 <section class="profile-panel" aria-labelledby="page-title">
@@ -67,7 +68,11 @@ $profilePosts = $postQuery->fetchAll();
                         <?php if ($isOwnProfile): ?>
                             <a class="btn btn--outline" href="settings.php">Settings</a>
                             <a class="btn" href="edit-profile.php">Edit profile</a>
-                        <?php elseif (featureEnabled('follow')): ?>
+                        <?php else: ?>
+                            <?php if (featureEnabled('messaging')): ?>
+                                <a class="btn btn--outline" href="messages.php?with=<?= rawurlencode($profileUser['username']) ?>">Message</a>
+                            <?php endif; ?>
+                            <?php if (featureEnabled('follow')): ?>
                             <form method="post" action="follow-actions.php">
                                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                                 <input type="hidden" name="target_id" value="<?= (int) $profileUser['id'] ?>">
@@ -75,10 +80,11 @@ $profilePosts = $postQuery->fetchAll();
                                 <button class="btn" type="submit"><?= $followState === 'following' ? 'Following' : ($followState === 'pending' ? 'Requested' : 'Follow') ?></button>
                             </form>
                         <?php endif; ?>
+                        <?php endif; ?>
                     </div>
                     <h1 class="page-panel__title" id="page-title">Profile</h1>
-                    <?php if (!empty($profileUser['avatar'])): ?>
-                        <div class="profile-avatar profile-avatar--image" id="profile-avatar" aria-label="Profile picture" style="background-image: url('../<?= e($profileUser['avatar']) ?>')"></div>
+                    <?php if (avatarUrl($profileUser['avatar'] ?? null)): ?>
+                        <div class="profile-avatar profile-avatar--image" id="profile-avatar" aria-label="Profile picture" style="background-image: url('<?= avatarUrl($profileUser['avatar'] ?? null) ?>')"></div>
                     <?php else: ?>
                         <div class="profile-avatar" id="profile-avatar" aria-label="Profile picture"><?= e(strtoupper(substr($profileUser['username'], 0, 1))) ?></div>
                     <?php endif; ?>
@@ -106,8 +112,8 @@ $profilePosts = $postQuery->fetchAll();
                             <article class="post-card" id="post-<?= (int) $post['id'] ?>">
                                 <header class="post-card__header">
                                     <a class="post-card__author-link" href="profile.php?user=<?= rawurlencode($profileUser['username']) ?>">
-                                        <?php if (!empty($profileUser['avatar'])): ?>
-                                            <span class="post-card__avatar post-card__avatar--image" style="background-image: url('../<?= e($profileUser['avatar']) ?>')" aria-hidden="true"></span>
+                                        <?php if (avatarUrl($profileUser['avatar'] ?? null)): ?>
+                                            <span class="post-card__avatar post-card__avatar--image" style="background-image: url('<?= avatarUrl($profileUser['avatar'] ?? null) ?>')" aria-hidden="true"></span>
                                         <?php else: ?>
                                             <span class="post-card__avatar" aria-hidden="true"><?= e(strtoupper(substr($profileUser['username'], 0, 1))) ?></span>
                                         <?php endif; ?>
@@ -115,7 +121,7 @@ $profilePosts = $postQuery->fetchAll();
                                     </a>
                                     <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
                                 </header>
-                                <a class="post-card__content-link" href="profile.php?user=<?= rawurlencode($profileUser['username']) ?>"><p class="post-card__content"><?= nl2br(e($post['content'])) ?></p></a>
+                                <div class="post-card__content-link"><?= renderGenreControl($post, $user, 'profile.php' . ($isOwnProfile ? '' : '?user=' . rawurlencode($profileUser['username']))) ?><p class="post-card__content"><?= renderLinkifiedText($post['content']) ?></p></div>
                                 <?= renderPostMedia($post) ?>
                                 <div class="post-card__actions">
                                     <?= renderReportForm('post', (int) $post['id'], 'profile.php?user=' . rawurlencode($profileUser['username'])) ?>
@@ -136,7 +142,7 @@ $profilePosts = $postQuery->fetchAll();
                                     <?php if (canDeletePost($post, $user)): ?><?= renderDeletePostForm((int) $post['id'], $isOwnProfile ? 'profile.php' : 'profile.php?user=' . rawurlencode($profileUser['username'])) ?><?php endif; ?>
                                 </div>
                                 <div class="post-card__comments" id="comments-<?= (int) $post['id'] ?>" hidden>
-                                    <?php foreach ($comments as $comment): ?><p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p><?= renderReportForm('comment', (int) $comment['id']) ?><?php endforeach; ?>
+                                    <?php foreach ($comments as $comment): ?><p><strong><?= e($comment['username']) ?></strong>: <?= renderLinkifiedText($comment['content']) ?></p><?= renderReportForm('comment', (int) $comment['id']) ?><?php endforeach; ?>
                                     <form method="post" action="post-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>"><input type="hidden" name="action" value="comment"><label class="field">Add a comment<input name="comment" maxlength="500" required></label><button class="btn" type="submit">Comment</button></form>
                                 </div>
                             </article>
@@ -159,6 +165,6 @@ $profilePosts = $postQuery->fetchAll();
         </section>
     </div>
     <script src="theme.js"></script>
-    <script src="post-interactions.js?v=2"></script><script src="profile.js"></script>
+    <script src="post-interactions.js?v=2"></script><script src="genre-editor.js?v=1"></script><script src="profile.js"></script>
 </body>
 </html>

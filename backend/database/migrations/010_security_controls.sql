@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS security_controls (
+  id TINYINT UNSIGNED PRIMARY KEY,
+  password_change_lock_enabled TINYINT(1) NOT NULL DEFAULT 0,
+  password_change_lock_days INT UNSIGNED NOT NULL DEFAULT 7,
+  login_disabled TINYINT(1) NOT NULL DEFAULT 0,
+  session_generation BIGINT UNSIGNED NOT NULL DEFAULT 1,
+  updated_by INT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+INSERT INTO security_controls (id) VALUES (1)
+ON DUPLICATE KEY UPDATE id = VALUES(id);

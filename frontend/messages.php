@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/recommender.php';
+require_once __DIR__ . '/../backend/app/Models/auth.php';
+require_once __DIR__ . '/../backend/app/Models/recommender.php';
 $user = requireLogin();
 requireFeature('messaging');
 $db = getDB();
@@ -181,7 +181,7 @@ unset($message);
 </head>
 <body>
   <div class="app-shell">
-    <?php require __DIR__ . '/../includes/nav.php'; ?>
+    <?php require __DIR__ . '/../backend/app/Views/partials/nav.php'; ?>
     <main class="app-main">
       <div class="app-main__content app-main__content--messages">
         <div class="dm-shell<?= $partner ? ' has-active-thread' : '' ?>" id="dm-shell">
@@ -239,18 +239,18 @@ unset($message);
                       <div class="dm-message__bubble">
                         <?php if (!empty($message['shared_username'])): ?>
                           <article class="dm-shared-post">
-                            <a class="dm-shared-post__open" href="post.php?id=<?= (int) $message['shared_post_id'] ?>">
+                            <div class="dm-shared-post__open">
                               <span class="dm-shared-post__eyebrow">Shared post</span>
-                              <p><?= e($message['shared_content'] ?? '') ?></p>
+                              <p><?= renderLinkifiedText($message['shared_content'] ?? '') ?></p>
                               <?= renderPostMedia(['media_url' => $message['shared_media_url'] ?? null, 'media_type' => $message['shared_media_type'] ?? null, 'media_mime' => $message['shared_media_mime'] ?? null, 'media_alt' => $message['shared_media_alt'] ?? null, 'link_url' => $message['shared_link_url'] ?? null, 'link_title' => $message['shared_link_title'] ?? null, 'link_domain' => $message['shared_link_domain'] ?? null]) ?>
-                              <span class="dm-shared-post__link">View post</span>
-                            </a>
+                              <a class="dm-shared-post__link" href="post.php?id=<?= (int) $message['shared_post_id'] ?>">View post</a>
+                            </div>
                             <a class="dm-shared-post__author" href="profile.php?user=<?= rawurlencode($message['shared_username']) ?>">@<?= e($message['shared_username']) ?></a>
                           </article>
                         <?php elseif (!empty($message['shared_removed'])): ?>
                           This post was removed.
                         <?php else: ?>
-                          <?= e($message['content']) ?>
+                          <?= renderLinkifiedText($message['content']) ?>
                         <?php endif; ?>
                       </div>
                       <time class="dm-message__meta" datetime="<?= e($message['created_at']) ?>"><?= e(date('M j, H:i', strtotime($message['created_at']))) ?></time>

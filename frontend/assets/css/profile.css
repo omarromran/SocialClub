@@ -1,15 +1,15 @@
 .profile-posts {
   padding-block-end: var(--space-4);
 }
-.profile-modal[hidden] { display:none; }
-.profile-modal { position:fixed; inset:0; z-index:10; display:grid; place-items:center; padding:var(--space-4); }
+.profile-modal[hidden] { display: none; }
+.profile-modal { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: var(--space-6); }
 .profile-modal__backdrop { position:absolute; inset:0; background:rgba(0,0,0,.55); }
-.profile-modal__dialog { position:relative; width:min(100%,480px); max-height:min(80vh,640px); overflow:auto; padding:var(--space-5); border:var(--border-width) solid var(--border); border-radius:var(--radius-lg); background:var(--bg-elevated); color:var(--text); }
+.profile-modal__dialog { position: relative; width: min(100%, 480px); max-height: min(80vh, 640px); overflow: hidden; padding: 0; border: var(--border-width) solid var(--border); border-radius: var(--radius-lg); background: var(--bg-elevated); color: var(--text); box-shadow: var(--shadow-md); }
 .profile-modal__header { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
-.profile-modal__close { min-width:44px; min-height:44px; border:0; background:transparent; color:var(--text); font-size:1.5rem; cursor:pointer; }
+.profile-modal__close { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--text); font-size: 1.5rem; cursor: pointer; }
 .profile-modal__status { min-height:1.5em; color:var(--text-secondary); }
-.profile-modal__list { display:grid; gap:var(--space-2); margin:0; padding:0; list-style:none; }
-.profile-modal__item { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); padding:var(--space-3); border:var(--border-width) solid var(--border); border-radius:var(--radius-md); }
+.profile-modal__list { display: grid; gap: 0; max-height: 55vh; overflow-y: auto; margin: 0; padding: 0 var(--space-6) var(--space-4); list-style: none; }
+.profile-modal__item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-3); border-bottom: var(--border-width) solid var(--border); }
 .profile-modal__item a { color:var(--text); text-decoration:none; }
 .profile-list-action { width:auto; min-height:40px; padding-inline:var(--space-3); }
 .private-account-notice { margin-top:var(--space-5); }

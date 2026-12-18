@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../backend/app/Models/auth.php';
 $user = requireLogin();
 $db = getDB();
 $requestQuery = $db->prepare('SELECT f.follower_id, u.username, u.avatar FROM follows f INNER JOIN users u ON u.id=f.follower_id WHERE f.following_id=? AND f.status="pending" AND u.status="active" ORDER BY f.created_at DESC');
@@ -72,7 +72,7 @@ $markRead->execute([$user['id']]);
 </head>
 <body>
   <div class="app-shell">
-    <?php require __DIR__ . '/../includes/nav.php'; ?>
+  <?php require __DIR__ . '/../backend/app/Views/partials/nav.php'; ?>
     <main class="app-main">
       <div class="app-main__content">
         <section class="page-panel activity-panel">
@@ -95,10 +95,10 @@ $markRead->execute([$user['id']]);
                       <?php if ($notification['type'] === 'follow'): ?> followed you.
                       <?php elseif ($notification['type'] === 'like'): ?> liked your <a href="post.php?id=<?= (int) $notification['post_id'] ?>">post</a>.
                       <?php elseif ($notification['type'] === 'comment'): ?> commented on your <a href="post.php?id=<?= (int) $notification['post_id'] ?>">post</a>.
-                        <?php if ($notification['detail'] !== null): ?><span class="activity-comment">“<?= e($notification['detail']) ?>”</span><?php endif; ?>
+                        <?php if ($notification['detail'] !== null): ?><span class="activity-comment">“<?= renderLinkifiedText($notification['detail']) ?>”</span><?php endif; ?>
                       <?php elseif ($notification['type'] === 'share'): ?> shared your <a href="post.php?id=<?= (int) $notification['post_id'] ?>">post</a>.
                       <?php elseif ($notification['type'] === 'message'): ?> sent you a message.
-                        <?php if ($notification['detail'] !== null): ?><span class="activity-comment">“<?= e($notification['detail']) ?>”</span><?php endif; ?>
+                        <?php if ($notification['detail'] !== null): ?><span class="activity-comment">“<?= renderLinkifiedText($notification['detail']) ?>”</span><?php endif; ?>
                       <?php endif; ?>
                     </p>
                     <?php if (in_array($notification['type'], ['like', 'comment', 'share'], true)): ?><?= renderPostMedia($notification) ?><?php endif; ?>

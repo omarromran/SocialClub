@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . '/../includes/auth.php';
-require_once __DIR__ . '/../includes/recommendation.php';
+require_once __DIR__ . '/../backend/app/Models/auth.php';
+require_once __DIR__ . '/../backend/app/Models/recommendation.php';
 $user = requireLogin();
 requireFeature('search');
 
@@ -18,7 +18,7 @@ if ($term !== '') {
     $userQuery = getDB()->prepare(
         'SELECT id, username, bio, avatar
          FROM users
-         WHERE status = ? AND username LIKE ?
+         WHERE status = ? AND role = "user" AND username LIKE ?
          ORDER BY username ASC
          LIMIT 50'
     );
@@ -26,14 +26,14 @@ if ($term !== '') {
     $users = $userQuery->fetchAll();
 
     $postQuery = getDB()->prepare(
-        'SELECT p.id, p.user_id, p.content, p.created_at, p.media_url, p.media_type, p.media_mime, p.media_alt, p.link_url, p.link_title, p.link_domain, u.username, u.avatar,
+        'SELECT p.id, p.user_id, p.content, p.genre, p.created_at, p.media_url, p.media_type, p.media_mime, p.media_alt, p.link_url, p.link_title, p.link_domain, u.username, u.avatar,
             (SELECT COUNT(*) FROM likes l INNER JOIN users like_user ON like_user.id = l.user_id WHERE l.post_id = p.id AND like_user.status = "active") AS like_count,
             (SELECT COUNT(*) FROM comments c INNER JOIN users comment_user ON comment_user.id = c.user_id WHERE c.post_id = p.id AND c.is_removed = 0 AND comment_user.status = "active") AS comment_count,
             (SELECT COUNT(*) FROM shares s INNER JOIN users share_user ON share_user.id = s.user_id WHERE s.post_id = p.id AND share_user.status = "active") AS share_count,
             EXISTS(SELECT 1 FROM likes own_l WHERE own_l.post_id = p.id AND own_l.user_id = ?) AS liked
          FROM posts p
          INNER JOIN users u ON u.id = p.user_id
-         WHERE p.is_hidden = 0 AND p.is_removed = 0 AND u.status = ? AND (u.is_private = 0 OR u.id = ? OR u.role = "admin" OR EXISTS (SELECT 1 FROM follows vf WHERE vf.follower_id = ? AND vf.following_id = u.id AND vf.status = "accepted")) AND (p.content LIKE ? OR u.username LIKE ?)
+         WHERE p.is_hidden = 0 AND p.is_removed = 0 AND u.status = ? AND u.role = "user" AND (u.is_private = 0 OR u.id = ? OR EXISTS (SELECT 1 FROM follows vf WHERE vf.follower_id = ? AND vf.following_id = u.id AND vf.status = "accepted")) AND (p.content LIKE ? OR u.username LIKE ?)
          ORDER BY p.created_at DESC
          LIMIT 50'
     );
@@ -58,7 +58,7 @@ if ($term !== '') {
 </head>
 <body>
     <div class="app-shell">
-        <?php require __DIR__ . '/../includes/nav.php'; ?>
+        <?php require __DIR__ . '/../backend/app/Views/partials/nav.php'; ?>
         <main class="app-main">
             <div class="app-main__content">
                 <section class="page-panel">
@@ -78,8 +78,8 @@ if ($term !== '') {
                                     <article class="post-card">
                                         <header class="post-card__header">
                                             <span class="post-card__author">
-                                            <?php if (!empty($resultUser['avatar'])): ?>
-                                                <span class="post-card__avatar post-card__avatar--image" style="background-image: url('../<?= e($resultUser['avatar']) ?>')" aria-hidden="true"></span>
+                                            <?php if (avatarUrl($resultUser['avatar'] ?? null)): ?>
+                                                <span class="post-card__avatar post-card__avatar--image" style="background-image: url('<?= avatarUrl($resultUser['avatar'] ?? null) ?>')" aria-hidden="true"></span>
                                             <?php else: ?>
                                                 <span class="post-card__avatar" aria-hidden="true"><?= e(strtoupper(substr($resultUser['username'], 0, 1))) ?></span>
                                             <?php endif; ?>
@@ -105,8 +105,8 @@ if ($term !== '') {
                                 <article class="post-card" id="post-<?= (int) $post['id'] ?>">
                                     <header class="post-card__header">
                                         <a class="post-card__author-link" href="profile.php?user=<?= rawurlencode($post['username']) ?>">
-                                            <?php if (!empty($post['avatar'])): ?>
-                                                <span class="post-card__avatar post-card__avatar--image" style="background-image: url('../<?= e($post['avatar']) ?>')" aria-hidden="true"></span>
+                                            <?php if (avatarUrl($post['avatar'] ?? null)): ?>
+                                                <span class="post-card__avatar post-card__avatar--image" style="background-image: url('<?= avatarUrl($post['avatar'] ?? null) ?>')" aria-hidden="true"></span>
                                             <?php else: ?>
                                                 <span class="post-card__avatar" aria-hidden="true"><?= e(strtoupper(substr($post['username'], 0, 1))) ?></span>
                                             <?php endif; ?>
@@ -114,7 +114,7 @@ if ($term !== '') {
                                         </a>
                                         <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
                                     </header>
-                                    <a class="post-card__content-link" href="profile.php?user=<?= rawurlencode($post['username']) ?>"><p class="post-card__content"><?= nl2br(e($post['content'])) ?></p></a>
+                                    <div class="post-card__content-link"><span class="post-card__genre"><?= e(genreLabel($post['genre'] ?? 'general')) ?></span><p class="post-card__content"><?= renderLinkifiedText($post['content']) ?></p></div>
                                     <?= renderPostMedia($post) ?>
                                     <div class="post-card__actions">
                                         <?= renderReportForm('post', (int) $post['id'], 'search.php?q=' . rawurlencode($term)) ?>
@@ -135,7 +135,7 @@ if ($term !== '') {
                                         <?php if (canDeletePost($post, $user)): ?><?= renderDeletePostForm((int) $post['id'], 'search.php?q=' . rawurlencode($term)) ?><?php endif; ?>
                                     </div>
                                     <div class="post-card__comments" id="comments-<?= (int) $post['id'] ?>" hidden>
-                                        <?php foreach ($comments as $comment): ?><p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p><?= renderReportForm('comment', (int) $comment['id'], 'search.php?q=' . rawurlencode($term)) ?><?php endforeach; ?>
+                                        <?php foreach ($comments as $comment): ?><p><strong><?= e($comment['username']) ?></strong>: <?= renderLinkifiedText($comment['content']) ?></p><?= renderReportForm('comment', (int) $comment['id'], 'search.php?q=' . rawurlencode($term)) ?><?php endforeach; ?>
                                         <form method="post" action="post-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>"><input type="hidden" name="action" value="comment"><label class="field">Add a comment<input name="comment" maxlength="500" required></label><button class="btn" type="submit">Comment</button></form>
                                     </div>
                                 </article>

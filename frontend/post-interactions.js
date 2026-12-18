@@ -18,3 +18,22 @@ document.querySelectorAll('.post-delete-form').forEach((form) => {
     }
   });
 });
+
+document.querySelectorAll('.report-form').forEach((form) => {
+  const trigger = form.querySelector('.report-trigger');
+  const dialog = form.querySelector('.report-modal');
+  const firstField = dialog?.querySelector('select');
+  if (!trigger || !dialog) return;
+  const close = () => {
+    dialog.hidden = true;
+    trigger.focus();
+  };
+  trigger.addEventListener('click', () => {
+    dialog.hidden = false;
+    firstField?.focus();
+  });
+  dialog.querySelectorAll('[data-report-close]').forEach((button) => button.addEventListener('click', close));
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') close();
+  });
+});
