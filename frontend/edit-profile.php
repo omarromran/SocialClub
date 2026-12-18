@@ -1,6 +1,9 @@
 <?php
-require_once __DIR__ . '/../includes/auth.php';
-$user = requireLogin();
+require_once __DIR__ . '/../backend/app/Models/auth.php';
+$user = currentUser();
+if (!$user) {
+    redirect('login.php');
+}
 
 $profileMessage = '';
 $profileMessageType = '';
@@ -85,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body>
     <div class="app-shell">
-        <?php require __DIR__ . '/../includes/nav.php'; ?>
+        <?php require __DIR__ . '/../backend/app/Views/partials/nav.php'; ?>
         <main class="app-main">
             <div class="app-main__content">
                 <section class="page-panel">
@@ -94,8 +97,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                         <input type="hidden" name="removeProfilePicture" id="remove-profile-picture-value" value="0">
                         <label class="field">Profile picture<input id="profile-picture" name="profilePicture" type="file" accept="image/jpeg,image/png,image/webp"></label>
-                        <?php if (!empty($user['avatar'])): ?>
-                            <img class="profile-picture-preview" id="profile-picture-preview" src="../<?= e($user['avatar']) ?>" alt="Current profile picture">
+                        <?php if (avatarUrl($user['avatar'] ?? null)): ?>
+                            <img class="profile-picture-preview" id="profile-picture-preview" src="<?= avatarUrl($user['avatar'] ?? null) ?>" alt="Current profile picture">
                         <?php else: ?>
                             <img class="profile-picture-preview" id="profile-picture-preview" alt="" hidden>
                         <?php endif; ?>

@@ -3,7 +3,7 @@
   else root.SocialClubValidation = factory();
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const unsafeMarkup = /[<>\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
-  const emailPattern = /^\S+@\S+\.\S+$/;
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[A-Za-z]{3,}$/;
   const usernamePattern = /^[a-zA-Z0-9_]{3,30}$/;
 
   function text(value, label, { required = false, max = 2000 } = {}) {
@@ -16,7 +16,7 @@
 
   function signup(data) {
     if (!data || !data.email || !data.username || !data.password || !data.confirmPassword) return 'All signup fields are required.';
-    if (text(data.email, 'Email', { required: true, max: 255 }) || !emailPattern.test(data.email)) return 'Enter a valid email address.';
+    if (text(data.email, 'Email', { required: true, max: 255 }) || !emailPattern.test(data.email.trim())) return 'Enter a valid email address.';
     if (text(data.username, 'Username', { required: true, max: 30 }) || !usernamePattern.test(data.username)) return 'Username must be 3-30 letters, numbers, or underscores.';
     if (text(data.password, 'Password', { required: true, max: 128 })) return 'Password contains invalid characters.';
     if (data.password.length < 8) return 'Password must be at least 8 characters.';
@@ -27,7 +27,7 @@
 
   function login(data) {
     if (!data || !data.identifier || !data.password) return 'Username/email and password are required.';
-    return text(data.identifier, 'Username/email', { required: true, max: 255 }) || ((!emailPattern.test(data.identifier) && !usernamePattern.test(data.identifier)) ? 'Enter a valid username or email address.' : null) || text(data.password, 'Password', { required: true, max: 128 }) || null;
+    return text(data.identifier, 'Username/email', { required: true, max: 255 }) || ((!emailPattern.test(data.identifier.trim()) && !usernamePattern.test(data.identifier)) ? 'Enter a valid username or email address.' : null) || text(data.password, 'Password', { required: true, max: 128 }) || null;
   }
 
   function profile(data) {

@@ -1,13 +1,23 @@
+# Local configuration and tooling
+.env
+.env.*
+!.env.example
 .neon
 node_modules/
 generated/
-.env
-.env.local
 .DS_Store
 
+# Runtime directories removed from the repository
+backend/storage/
+*.log
+
+# User-generated uploads: keep directory placeholders, ignore content
 uploads/*
 !uploads/.gitkeep
 !uploads/avatars/
 uploads/avatars/*
 !uploads/avatars/.gitkeep
+!uploads/posts/
+uploads/posts/*
+!uploads/posts/.gitkeep
 

@@ -1,1 +1,1 @@
-// Navigation is rendered by PHP in includes/nav.php.
+// Navigation is rendered by PHP in backend/app/Views/partials/nav.php.

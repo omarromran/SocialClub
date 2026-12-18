@@ -1,20 +1,33 @@
 <?php
-require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../backend/app/Models/auth.php';
+require_once __DIR__ . '/../backend/app/Models/recommendation.php';
+require_once __DIR__ . '/../backend/app/Models/recommender.php';
 $user = requireLogin();
+$page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT); $page = $page && $page > 0 ? min($page, 1000000) : 1;
+
+$coldStart = false;
+if (featureEnabled('recommendations')) {
+    $personaCheck = getDB()->prepare('SELECT interaction_count FROM user_persona WHERE user_id=?'); $personaCheck->execute([$user['id']]);
+    $coldStart = (int)($personaCheck->fetchColumn() ?: 0) < 5;
+    $posts = getRecommendedFeed((int)$user['id'], $page);
+} else {
 
 $postQuery = getDB()->prepare(
-    'SELECT p.id, p.user_id, p.content, p.created_at, u.username, u.avatar,
-        (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
-        (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
-        (SELECT COUNT(*) FROM shares s WHERE s.post_id = p.id) AS share_count,
+    'SELECT p.id, p.user_id, p.content, p.genre, p.created_at, p.media_url, p.media_type, p.media_mime, p.media_alt, p.link_url, p.link_title, p.link_domain, u.username, u.avatar,
+        (SELECT COUNT(*) FROM likes l INNER JOIN users like_user ON like_user.id = l.user_id WHERE l.post_id = p.id AND like_user.status = "active") AS like_count,
+        (SELECT COUNT(*) FROM comments c INNER JOIN users comment_user ON comment_user.id = c.user_id WHERE c.post_id = p.id AND c.is_removed = 0 AND comment_user.status = "active") AS comment_count,
+        (SELECT COUNT(*) FROM shares s INNER JOIN users share_user ON share_user.id = s.user_id WHERE s.post_id = p.id AND share_user.status = "active") AS share_count,
         EXISTS(SELECT 1 FROM likes own_l WHERE own_l.post_id = p.id AND own_l.user_id = ?) AS liked
      FROM posts p
      INNER JOIN users u ON u.id = p.user_id
-     WHERE p.is_hidden = 0
+       WHERE p.is_hidden = 0 AND p.is_removed = 0 AND u.status = "active" AND u.role = "user"
+       AND (u.is_private = 0 OR u.id = ? OR EXISTS (SELECT 1 FROM follows vf WHERE vf.follower_id = ? AND vf.following_id = u.id AND vf.status = "accepted"))
      ORDER BY p.created_at DESC'
 );
-$postQuery->execute([$user['id']]);
+$postQuery->execute([$user['id'], $user['id'], $user['id']]);
 $posts = $postQuery->fetchAll();
+}
+$suggestions = featureEnabled('recommendations') ? getSuggestedUsers((int)$user['id'], 5) : [];
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -22,36 +35,29 @@ $posts = $postQuery->fetchAll();
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/tokens.css?v=2"><link rel="stylesheet" href="assets/css/base.css?v=2"><link rel="stylesheet" href="assets/css/components.css?v=4"><link rel="stylesheet" href="assets/css/layout.css?v=2">
+  <link rel="stylesheet" href="assets/css/tokens.css?v=2"><link rel="stylesheet" href="assets/css/base.css?v=2"><link rel="stylesheet" href="assets/css/components.css?v=4"><link rel="stylesheet" href="assets/css/layout.css?v=2"><link rel="stylesheet" href="assets/css/media-posts.css">
   <title>Home · The Social Club</title>
 </head>
 <body>
   <div class="app-shell">
-    <?php require __DIR__ . '/../includes/nav.php'; ?>
+    <?php require __DIR__ . '/../backend/app/Views/partials/nav.php'; ?>
     <main class="app-main"><div class="app-main__content">
       <section class="feed" aria-labelledby="page-title">
         <header class="feed-header">
           <p class="eyebrow">Your community</p><h1 id="page-title">Home</h1>
           <a class="icon-button" href="settings.php" aria-label="Open settings">⚙</a>
         </header>
-        <nav class="feed-tabs" aria-label="Feed views"><a class="feed-tab is-active" href="index.php">For you</a><a class="feed-tab" href="index.php">Following</a></nav>
-        <section class="composer-card" aria-label="Create a post">
-          <div class="composer-avatar" aria-label="Your profile picture"><?= e(strtoupper(substr($user['username'], 0, 1))) ?></div>
+        <?php if ($coldStart): ?><p class="feed-notice" role="status">Like and follow to personalize your feed.</p><?php endif; ?>
+        <?php if (featureEnabled('posting')): ?><section class="composer-card" aria-label="Create a post">
+          <?php if (avatarUrl($user['avatar'] ?? null)): ?><div class="composer-avatar composer-avatar--image" aria-label="Your profile picture" style="background-image:url('<?= avatarUrl($user['avatar'] ?? null) ?>')"></div><?php else: ?><div class="composer-avatar" aria-label="Your profile picture"><?= e(strtoupper(substr($user['username'], 0, 1))) ?></div><?php endif; ?>
           <div><p class="composer-prompt">What’s happening?</p><a class="composer-action" href="newPost.php">Start a post <span>→</span></a></div>
-        </section>
-        <?php if (!$posts): ?>
-          <section class="empty-state feed-empty" aria-live="polite">
-            <strong>Your feed is ready for its first post.</strong>
-            <a class="btn" href="newPost.php">Create your first post</a>
-          </section>
-        <?php endif; ?>
-
+        </section><?php endif; ?>
         <?php foreach ($posts as $post): ?>
           <?php
           $commentQuery = getDB()->prepare(
-              'SELECT c.content, c.created_at, u.username
+              'SELECT c.id, c.content, c.created_at, u.username
                FROM comments c INNER JOIN users u ON u.id = c.user_id
-               WHERE c.post_id = ? ORDER BY c.created_at ASC'
+               WHERE c.post_id = ? AND c.is_removed = 0 AND u.status = "active" ORDER BY c.created_at ASC'
           );
           $commentQuery->execute([$post['id']]);
           $comments = $commentQuery->fetchAll();
@@ -60,18 +66,22 @@ $posts = $postQuery->fetchAll();
             <header class="post-card__header">
               <div class="post-card__author">
                 <a class="post-card__author-link" href="profile.php?user=<?= rawurlencode($post['username']) ?>">
-                  <?php if (!empty($post['avatar'])): ?>
-                    <span class="post-card__avatar post-card__avatar--image" style="background-image: url('../<?= e($post['avatar']) ?>')" aria-hidden="true"></span>
+                  <?php if (avatarUrl($post['avatar'] ?? null)): ?>
+                    <span class="post-card__avatar post-card__avatar--image" style="background-image: url('<?= avatarUrl($post['avatar'] ?? null) ?>')" aria-hidden="true"></span>
                   <?php else: ?>
                     <span class="post-card__avatar" aria-hidden="true"><?= e(strtoupper(substr($post['username'], 0, 1))) ?></span>
                   <?php endif; ?>
                   <strong><?= e($post['username']) ?></strong>
+                  <?php if (!empty($post['reason'])): ?><small class="post-card__reason"><?= e($post['reason']) ?></small><?php endif; ?>
                 </a>
               </div>
               <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
             </header>
-            <a class="post-card__content-link" href="profile.php?user=<?= rawurlencode($post['username']) ?>"><p class="post-card__content"><?= nl2br(e($post['content'])) ?></p></a>
+            <div class="post-card__content-link"><?= renderGenreControl($post, $user, 'index.php') ?><p class="post-card__content"><?= renderLinkifiedText($post['content']) ?></p></div>
+            <?= renderPostMedia($post) ?>
             <div class="post-card__actions" aria-label="Post actions">
+              <?php if (featureEnabled('recommendations')): ?><button class="post-icon-button post-not-interested" type="button" data-post-id="<?= (int)$post['id'] ?>" aria-label="Not interested in this post" title="Not interested">⋯</button><?php endif; ?>
+              <?= renderReportForm('post', (int) $post['id']) ?>
               <form method="post" action="post-actions.php">
                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                 <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
@@ -90,7 +100,7 @@ $posts = $postQuery->fetchAll();
             </div>
             <div class="post-card__comments" id="comments-<?= (int) $post['id'] ?>" hidden>
               <?php foreach ($comments as $comment): ?>
-                <p><strong><?= e($comment['username']) ?></strong>: <?= e($comment['content']) ?></p>
+                <p><strong><?= e($comment['username']) ?></strong>: <?= renderLinkifiedText($comment['content']) ?></p><?= renderReportForm('comment', (int) $comment['id']) ?>
               <?php endforeach; ?>
               <form method="post" action="post-actions.php">
                 <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
@@ -103,11 +113,15 @@ $posts = $postQuery->fetchAll();
           </article>
         <?php endforeach; ?>
 
+        <?php if ($posts && count($posts) >= 20): ?><p class="feed-load-more"><a class="btn btn--outline" href="index.php?page=<?= $page + 1 ?>">Load more</a></p><?php elseif ($posts && $page > 1): ?><p class="feed-end" role="status">You’re all caught up.</p><?php endif; ?>
+
+        <?php if ($suggestions): ?><aside class="suggestions-card" aria-labelledby="suggestions-title"><h2 id="suggestions-title">Who to follow</h2><?php foreach ($suggestions as $suggestion): ?><article class="suggestion-row"><a href="profile.php?user=<?= rawurlencode($suggestion['username']) ?>"><strong><?= e($suggestion['username']) ?></strong><small><?= (int)$suggestion['mutual_count'] ? 'Followed by people you follow' : ((int)$suggestion['shared_topics'] ? 'Also likes topics you follow' : 'Popular member') ?></small></a><form method="post" action="follow-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="action" value="follow"><input type="hidden" name="target_id" value="<?= (int)$suggestion['id'] ?>"><button class="chip" type="submit">Follow</button></form></article><?php endforeach; ?></aside><?php endif; ?>
+
         <form method="post" action="logout.php" class="logout-form"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><button class="btn btn--outline logout-link" type="submit">Log out</button></form>
       </section>
     </div></main>
   </div>
   <script src="theme.js"></script>
-  <script src="post-interactions.js?v=2"></script><script src="index.js?v=2"></script>
+  <script src="post-interactions.js?v=2"></script><script src="genre-editor.js?v=1"></script><script src="index.js?v=2"></script><script src="recommendations.js?v=1"></script>
 </body>
 </html>

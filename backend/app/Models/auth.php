@@ -1,6 +1,10 @@
 <?php
-require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/security.php';
+require_once __DIR__ . '/../Middleware/ApiGatewayMiddleware.php';
+
+\SocialClub\Middleware\ApiGatewayMiddleware::handle();
 
 function startSession(): void
 {
@@ -35,6 +39,11 @@ function currentUser(): ?array
 {
     startSession();
 
+    if (!empty($_SESSION['user_id']) && (int) ($_SESSION['session_generation'] ?? 0) !== sessionGeneration()) {
+        logoutUser();
+        return null;
+    }
+
     if (empty($_SESSION['user_id'])) {
         return null;
     }
@@ -44,6 +53,10 @@ function currentUser(): ?array
     $user = $query->fetch();
 
     if (!$user || $user['status'] === 'suspended') {
+        logoutUser();
+        return null;
+    }
+    if (!empty(securityControls()['login_disabled']) && $user['role'] !== 'admin') {
         logoutUser();
         return null;
     }
@@ -57,13 +70,19 @@ function requireLogin(): array
     if (!$user) {
         redirect('login.php');
     }
+    if ($user['role'] === 'admin') {
+        redirect('admin.php');
+    }
 
     return $user;
 }
 
 function requireAdmin(): array
 {
-    $user = requireLogin();
+    $user = currentUser();
+    if (!$user) {
+        redirect('login.php');
+    }
     if ($user['role'] !== 'admin') {
         header('Location: index.php', true, 403);
         exit;

@@ -1,21 +1,12 @@
-// PHP renders the signed-in username; keep a placeholder only when it is empty.
 const profileUser = document.querySelector('#profile-user');
 const profileBio = document.querySelector('#profile-bio');
 if (profileUser && !profileUser.textContent.trim()) profileUser.textContent = '@username';
 if (profileBio && !profileBio.textContent.trim()) profileBio.textContent = 'Your profile bio will appear here.';
-
-const modal = document.querySelector('#profile-modal');
-const modalTitle = document.querySelector('#profile-modal-title');
-const modalStatus = document.querySelector('#profile-modal-status');
-const closeModal = () => { if (modal) modal.hidden = true; };
-document.querySelectorAll('[data-modal-close]').forEach((button) => button.addEventListener('click', closeModal));
-document.querySelector('#followers-button')?.addEventListener('click', () => {
-  modalTitle.textContent = 'Followers';
-  modalStatus.textContent = 'TODO: PHP will render followers.';
-  modal.hidden = false;
-});
-document.querySelector('#following-button')?.addEventListener('click', () => {
-  modalTitle.textContent = 'Following';
-  modalStatus.textContent = 'TODO: PHP will render followed accounts.';
-  modal.hidden = false;
-});
+const modal = document.querySelector('#profile-modal'); const title = document.querySelector('#profile-modal-title'); const status = document.querySelector('#profile-modal-status'); const list = document.querySelector('#profile-modal-list'); let currentType=''; let currentPage=1;
+const closeModal=()=>{if(modal) modal.hidden=true;}; document.querySelectorAll('[data-modal-close]').forEach(el=>el.addEventListener('click',closeModal)); document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)closeModal();});
+function buttonFor(item, owner){ const button=document.createElement('button'); button.className='btn profile-list-action'; button.type='button'; button.dataset.targetId=item.id; let action='follow', label='Follow'; if(owner){action='remove_follower';label='Remove';} else if(item.follow_state==='following'){action='unfollow';label='Unfollow';} else if(item.follow_state==='pending'){action='cancel_request';label='Requested';} button.dataset.action=action; button.textContent=label; return button; }
+function renderItems(items){ items.forEach(item=>{const li=document.createElement('li');li.className='profile-modal__item';const link=document.createElement('a');link.href=`profile.php?user=${encodeURIComponent(item.username)}`;const name=document.createElement('strong');name.textContent=`@${item.username}`;link.append(name);li.append(link,buttonFor(item,modal.dataset.ownProfile==='1'));list.append(li);}); }
+async function load(type,page=1){currentType=type;currentPage=page;status.textContent='Loading…';if(page===1)list.replaceChildren();try{const response=await fetch(`follow-list.php?user_id=${modal.dataset.userId}&type=${type}&page=${page}`,{headers:{Accept:'application/json'}});const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to load this list.');status.textContent=data.items.length?'':'No accounts found.';renderItems(data.items);if(data.has_more){const more=document.createElement('button');more.className='btn';more.type='button';more.textContent='Load more';more.addEventListener('click',()=>{more.remove();load(type,page+1);});list.append(more);}}catch(error){status.textContent=error.message;}}
+function open(type){title.textContent=type==='followers'?'Followers':'Following';modal.hidden=false;load(type);}
+document.querySelector('#followers-button')?.addEventListener('click',()=>open('followers'));document.querySelector('#following-button')?.addEventListener('click',()=>open('following'));
+list?.addEventListener('click',async e=>{const button=e.target.closest('[data-action]');if(!button)return;button.disabled=true;const body=new URLSearchParams({csrf:modal.dataset.csrf,action:button.dataset.action,target_id:button.dataset.targetId,ajax:'1'});const response=await fetch('follow-actions.php',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded'},body});const data=await response.json();if(response.ok){button.textContent=data.state==='following'?'Unfollow':data.state==='pending'?'Requested':'Follow';button.dataset.action=data.state==='following'?'unfollow':data.state==='pending'?'cancel_request':'follow';}else status.textContent=data.error||'Unable to update follow status.';button.disabled=false;});

@@ -1,5 +1,7 @@
 <?php
-require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../backend/app/Models/auth.php';
+require_once __DIR__ . '/../backend/app/Models/security.php';
+require_once __DIR__ . '/../backend/app/Middleware/InputNormalizationMiddleware.php';
 
 startSession();
 $loggedInUser = currentUser();
@@ -8,9 +10,13 @@ if ($loggedInUser) {
 }
 
 $loginError = '';
+startSession();
+$loginFlash = $_SESSION['login_flash'] ?? '';
+unset($_SESSION['login_flash']);
 $identifier = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $identifier = trim($_POST['identifier'] ?? '');
+    $identifier = \SocialClub\Middleware\InputNormalizationMiddleware::identifier($_POST['identifier'] ?? '');
+    $password = \SocialClub\Middleware\InputNormalizationMiddleware::password($_POST['password'] ?? '');
     if (!verifyCsrf($_POST['csrf'] ?? null)) {
         $loginError = 'Invalid request.';
     } else {
@@ -18,13 +24,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $query->execute([$identifier, $identifier]);
         $candidate = $query->fetch();
 
-        if ($candidate && $candidate['status'] === 'suspended') {
+        if (!empty(securityControls()['login_disabled']) && (!$candidate || $candidate['role'] !== 'admin')) {
+            $loginError = 'Logins are temporarily disabled by an administrator.';
+        } elseif ($candidate && $candidate['status'] === 'suspended') {
             $loginError = 'This account has been suspended';
-        } elseif (!$candidate || !password_verify($_POST['password'] ?? '', $candidate['password_hash'])) {
+        } elseif (!$candidate || !password_verify($password, $candidate['password_hash'])) {
             $loginError = 'Invalid credentials';
         } else {
             session_regenerate_id(true);
             $_SESSION['user_id'] = (int) $candidate['id'];
+            $_SESSION['session_generation'] = sessionGeneration();
             redirect($candidate['role'] === 'admin' ? 'admin.php' : 'index.php');
         }
     }
@@ -52,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
         <label class="field">Username or email<input name="identifier" value="<?= e($identifier) ?>" autocomplete="username" required></label>
         <label class="field">Password<input type="password" name="password" autocomplete="current-password" required></label>
-        <p class="message" role="alert"><?= e($loginError) ?></p>
+        <p class="message" role="alert"><?= e($loginError ?: $loginFlash) ?></p>
         <button class="btn" type="submit">Log in</button>
       </form>
       <p class="helper">Need an account? <a href="signup.php">Sign up</a></p>

@@ -1,6 +1,8 @@
 <?php
-require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../backend/app/Models/auth.php';
+require_once __DIR__ . '/../backend/app/Models/recommender.php';
 $user = requireLogin();
+requireFeature('messaging');
 $db = getDB();
 $messageError = '';
 
@@ -8,12 +10,13 @@ $sharedPostId = filter_var($_GET['share_post'] ?? $_POST['shared_post_id'] ?? nu
 $sharedPost = null;
 if ($sharedPostId) {
     $sharedQuery = $db->prepare(
-        'SELECT p.id, p.content, u.username, u.avatar FROM posts p
+        'SELECT p.id, p.user_id, p.content, u.username, u.avatar FROM posts p
          INNER JOIN users u ON u.id = p.user_id
-         WHERE p.id = ? AND p.is_hidden = 0 LIMIT 1'
+         WHERE p.id = ? AND p.is_hidden = 0 AND p.is_removed = 0 AND u.status = "active" LIMIT 1'
     );
     $sharedQuery->execute([$sharedPostId]);
     $sharedPost = $sharedQuery->fetch();
+    if ($sharedPost && !canViewUserContent((int) $user['id'], (int) $sharedPost['user_id'])) { $sharedPost = null; $sharedPostId = null; }
     if (!$sharedPost) {
         $sharedPostId = null;
     }
@@ -47,11 +50,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ((int) $recipient['id'] === (int) $user['id']) {
             $messageError = 'You cannot message yourself.';
         } elseif ($sharedPost && $sharedPostId) {
+            requireFeature('shares');
             $content = 'Shared post from @' . $sharedPost['username'] . ': ' . $sharedPost['content'] . ' [post #' . $sharedPostId . ']';
             $insert = $db->prepare('INSERT INTO messages (sender_id, receiver_id, content) VALUES (?, ?, ?)');
             $insert->execute([$user['id'], $recipient['id'], $content]);
             $shareInsert = $db->prepare('INSERT INTO shares (user_id, post_id) VALUES (?, ?)');
             $shareInsert->execute([$user['id'], $sharedPostId]);
+            try { updatePersona((int) $user['id'], $sharedPostId, 4); } catch (Throwable $error) { error_log('Recommendation share hook: ' . $error->getMessage()); }
             redirect('messages.php?with=' . rawurlencode($recipient['username']));
         } elseif ($content === '') {
             $messageError = 'Write a message before sending.';
@@ -71,8 +76,9 @@ $conversationQuery = $db->prepare(
             receiver.username AS receiver_username, receiver.avatar AS receiver_avatar
      FROM messages m
      INNER JOIN users sender ON sender.id = m.sender_id
-     INNER JOIN users receiver ON receiver.id = m.receiver_id
-     WHERE m.sender_id = ? OR m.receiver_id = ?
+      INNER JOIN users receiver ON receiver.id = m.receiver_id
+      WHERE (m.sender_id = ? OR m.receiver_id = ?)
+        AND sender.status = "active" AND receiver.status = "active"
      ORDER BY m.created_at DESC, m.id DESC'
 );
 $conversationQuery->execute([$user['id'], $user['id']]);
@@ -121,7 +127,9 @@ if ($partner) {
     $threadQuery = $db->prepare(
         'SELECT m.content, m.created_at, m.sender_id, u.username
          FROM messages m INNER JOIN users u ON u.id = m.sender_id
-         WHERE (m.sender_id = ? AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = ?)
+         INNER JOIN users receiver ON receiver.id = m.receiver_id
+         WHERE ((m.sender_id = ? AND m.receiver_id = ?) OR (m.sender_id = ? AND m.receiver_id = ?))
+           AND u.status = "active" AND receiver.status = "active"
          ORDER BY m.created_at ASC'
     );
     $threadQuery->execute([$user['id'], $partner['id'], $partner['id'], $user['id']]);
@@ -134,14 +142,23 @@ foreach ($thread as &$message) {
     $message['shared_username'] = null;
     if (preg_match('/^Shared post from @([A-Za-z0-9_]+): (.*) \[post #(\d+)\]$/s', $message['content'], $sharedMatch)) {
         $sharedPosterQuery = $db->prepare(
-            'SELECT u.username FROM posts p INNER JOIN users u ON u.id = p.user_id WHERE p.id = ? LIMIT 1'
+        'SELECT p.user_id, p.media_url, p.media_type, p.media_mime, p.media_alt, p.link_url, p.link_title, p.link_domain, u.username FROM posts p INNER JOIN users u ON u.id = p.user_id WHERE p.id = ? AND p.is_removed = 0 AND u.status = "active" LIMIT 1'
         );
             $sharedPosterQuery->execute([(int) $sharedMatch[3]]);
         $sharedPoster = $sharedPosterQuery->fetch();
-        if ($sharedPoster) {
+        if ($sharedPoster && canViewUserContent((int) $user['id'], (int) $sharedPoster['user_id'])) {
             $message['shared_username'] = $sharedPoster['username'];
             $message['shared_content'] = $sharedMatch[2];
             $message['shared_post_id'] = (int) $sharedMatch[3];
+            $message['shared_media_url'] = $sharedPoster['media_url'];
+            $message['shared_media_type'] = $sharedPoster['media_type'];
+            $message['shared_media_mime'] = $sharedPoster['media_mime'];
+            $message['shared_media_alt'] = $sharedPoster['media_alt'];
+            $message['shared_link_url'] = $sharedPoster['link_url'];
+            $message['shared_link_title'] = $sharedPoster['link_title'];
+            $message['shared_link_domain'] = $sharedPoster['link_domain'];
+        } else {
+            $message['shared_removed'] = true;
         }
     }
 }
@@ -159,12 +176,12 @@ unset($message);
   <link rel="stylesheet" href="assets/css/base.css">
   <link rel="stylesheet" href="assets/css/components.css">
   <link rel="stylesheet" href="assets/css/layout.css">
-  <link rel="stylesheet" href="assets/css/messages.css?v=8">
+  <link rel="stylesheet" href="assets/css/messages.css?v=8"><link rel="stylesheet" href="assets/css/media-posts.css">
   <title>Messages · The Social Club</title>
 </head>
 <body>
   <div class="app-shell">
-    <?php require __DIR__ . '/../includes/nav.php'; ?>
+    <?php require __DIR__ . '/../backend/app/Views/partials/nav.php'; ?>
     <main class="app-main">
       <div class="app-main__content app-main__content--messages">
         <div class="dm-shell<?= $partner ? ' has-active-thread' : '' ?>" id="dm-shell">
@@ -222,15 +239,18 @@ unset($message);
                       <div class="dm-message__bubble">
                         <?php if (!empty($message['shared_username'])): ?>
                           <article class="dm-shared-post">
-                            <a class="dm-shared-post__open" href="post.php?id=<?= (int) $message['shared_post_id'] ?>">
+                            <div class="dm-shared-post__open">
                               <span class="dm-shared-post__eyebrow">Shared post</span>
-                              <p><?= e($message['shared_content'] ?? '') ?></p>
-                              <span class="dm-shared-post__link">View post</span>
-                            </a>
+                              <p><?= renderLinkifiedText($message['shared_content'] ?? '') ?></p>
+                              <?= renderPostMedia(['media_url' => $message['shared_media_url'] ?? null, 'media_type' => $message['shared_media_type'] ?? null, 'media_mime' => $message['shared_media_mime'] ?? null, 'media_alt' => $message['shared_media_alt'] ?? null, 'link_url' => $message['shared_link_url'] ?? null, 'link_title' => $message['shared_link_title'] ?? null, 'link_domain' => $message['shared_link_domain'] ?? null]) ?>
+                              <a class="dm-shared-post__link" href="post.php?id=<?= (int) $message['shared_post_id'] ?>">View post</a>
+                            </div>
                             <a class="dm-shared-post__author" href="profile.php?user=<?= rawurlencode($message['shared_username']) ?>">@<?= e($message['shared_username']) ?></a>
                           </article>
+                        <?php elseif (!empty($message['shared_removed'])): ?>
+                          This post was removed.
                         <?php else: ?>
-                          <?= e($message['content']) ?>
+                          <?= renderLinkifiedText($message['content']) ?>
                         <?php endif; ?>
                       </div>
                       <time class="dm-message__meta" datetime="<?= e($message['created_at']) ?>"><?= e(date('M j, H:i', strtotime($message['created_at']))) ?></time>

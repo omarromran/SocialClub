@@ -1,0 +1,11 @@
+RewriteEngine On
+
+# Route every frontend PHP request through the application gateway first.
+# The browser URL stays /frontend/<page>.php, but Apache executes index.php.
+RewriteCond %{REQUEST_URI} /frontend/[A-Za-z0-9_-]+\.php$
+RewriteRule ^frontend/([A-Za-z0-9_-]+\.php)$ index.php [QSA,L]
+
+# Let real files and directories (including frontend assets) pass through.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]
