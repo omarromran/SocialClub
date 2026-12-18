@@ -68,7 +68,7 @@ $markRead->execute([$user['id']]);
   <link rel="stylesheet" href="assets/css/components.css">
   <link rel="stylesheet" href="assets/css/layout.css">
   <link rel="stylesheet" href="assets/css/activity.css"><link rel="stylesheet" href="assets/css/media-posts.css">
-  <title>Activity · The Social Club</title>
+  <title>My Notifications · The Social Club</title>
 </head>
 <body>
   <div class="app-shell">
@@ -76,7 +76,7 @@ $markRead->execute([$user['id']]);
     <main class="app-main">
       <div class="app-main__content">
         <section class="page-panel activity-panel">
-          <h1 class="page-panel__title">Activity</h1>
+          <p class="eyebrow">Stay in the loop</p><h1 class="page-panel__title">My Notifications</h1>
           <?php if ($followRequests): ?><section class="activity-requests" aria-labelledby="requests-title"><h2 id="requests-title">Follow requests</h2><?php foreach ($followRequests as $request): ?><article class="activity-item"><div class="activity-content"><p><strong>@<?= e($request['username']) ?></strong> wants to follow you.</p><form class="activity-request-actions" method="post" action="follow-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="target_id" value="<?= (int)$request['follower_id'] ?>"><button class="btn" name="action" value="accept_request" type="submit">Accept</button><button class="btn btn--outline" name="action" value="reject_request" type="submit">Reject</button></form></div></article><?php endforeach; ?></section><?php endif; ?>
           <?php foreach ($acceptedNotifications as $accepted): ?><p class="activity-item"><span class="activity-content"><a href="profile.php?user=<?= rawurlencode($accepted['username']) ?>">@<?= e($accepted['username']) ?></a> accepted your follow request.</span></p><?php endforeach; ?>
           <?php if (!$notifications): ?>

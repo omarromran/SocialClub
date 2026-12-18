@@ -112,7 +112,7 @@ function renderDeletePostForm(int $postId, string $returnTo = 'index.php'): stri
     return '<form class="post-delete-form" method="post" action="post-actions.php">'
         . '<input type="hidden" name="csrf" value="' . $csrf . '">'
         . '<input type="hidden" name="post_id" value="' . $postId . '">'
-        . '<input type="hidden" name="action" value="delete">'
+        . '<input type="hidden" name="post_action" value="delete">'
         . $returnInput
         . '<button class="post-icon-button post-icon-button--danger" type="submit" aria-label="Delete post" title="Delete post">'
         . '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>'

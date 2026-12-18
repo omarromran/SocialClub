@@ -4,6 +4,7 @@
   const chart = document.getElementById('observability-chart-svg');
   const empty = document.getElementById('observability-chart-empty');
   const modal = document.getElementById('observability-request-modal');
+  const chartContainer = chart.closest('.observability-chart');
   if (!requestDataNode || !chartDataNode || !chart || !modal) return;
 
   const requests = JSON.parse(requestDataNode.textContent || '[]');
@@ -14,6 +15,37 @@
     logs: { kicker: 'Structured events', title: 'Log volume', summary: 'events captured' },
     metrics: { kicker: 'Gateway signal', title: 'Metric volume', summary: 'samples captured' },
     latency: { kicker: 'Performance signal', title: 'Request latency', summary: 'milliseconds per request' },
+  };
+
+  const tooltip = document.createElement('div');
+  tooltip.className = 'observability-chart-tooltip';
+  tooltip.setAttribute('role', 'status');
+  tooltip.setAttribute('aria-live', 'polite');
+  tooltip.hidden = true;
+  chartContainer.appendChild(tooltip);
+
+  const hideTooltip = () => {
+    tooltip.hidden = true;
+    chart.querySelector('.observability-chart-crosshair')?.setAttribute('visibility', 'hidden');
+  };
+
+  const showTooltip = (item, index, key, point) => {
+    const rect = chart.getBoundingClientRect();
+    const pointX = point.x * (rect.width / 720);
+    const pointY = point.y * (rect.height / 220);
+    const value = String(item.value ?? '0');
+    const suffix = key === 'latency' ? ' ms' : '';
+    tooltip.innerHTML = `<strong>${esc(value)}${suffix}</strong><span>${esc(item.label || `Sample ${index + 1}`)}</span>`;
+    tooltip.hidden = false;
+    tooltip.style.left = `${pointX}px`;
+    tooltip.style.top = `${pointY}px`;
+    tooltip.style.transform = pointY < 64 ? 'translate(-50%, 12px)' : 'translate(-50%, calc(-100% - 12px))';
+    const crosshair = chart.querySelector('.observability-chart-crosshair');
+    if (crosshair) {
+      crosshair.setAttribute('x1', point.x);
+      crosshair.setAttribute('x2', point.x);
+      crosshair.setAttribute('visibility', 'visible');
+    }
   };
 
   const drawChart = (key) => {
@@ -40,16 +72,25 @@
       return node;
     };
     [0.25, 0.5, 0.75].forEach((ratio) => chart.appendChild(make('line', { x1: pad.left, x2: width - pad.right, y1: y(max * ratio), y2: y(max * ratio), class: 'observability-grid-line' })));
+    chart.appendChild(make('line', { x1: pad.left, x2: pad.left, y1: pad.top, y2: height - pad.bottom, class: 'observability-chart-crosshair', visibility: 'hidden' }));
     const points = series.map((item, index) => `${x(index)},${y(item.value)}`).join(' ');
     const area = `${pad.left},${height - pad.bottom} ${points} ${x(series.length - 1)},${height - pad.bottom}`;
     chart.appendChild(make('polygon', { points: area, class: `observability-chart-area observability-chart-area--${key}` }));
     chart.appendChild(make('polyline', { points, class: `observability-chart-line observability-chart-line--${key}` }));
     series.forEach((item, index) => {
-      const circle = make('circle', { cx: x(index), cy: y(item.value), r: 4, class: `observability-chart-dot observability-chart-dot--${key}` });
+      const point = { x: x(index), y: y(item.value) };
+      const circle = make('circle', { cx: point.x, cy: point.y, r: 4, class: `observability-chart-dot observability-chart-dot--${key}` });
       const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
       title.textContent = `${item.label}: ${item.value}`;
       circle.appendChild(title);
       chart.appendChild(circle);
+
+      const hitTarget = make('circle', { cx: point.x, cy: point.y, r: 14, class: 'observability-chart-hit-target', tabindex: '0', role: 'img', 'aria-label': `${item.label}: ${item.value}${key === 'latency' ? ' milliseconds' : ''}` });
+      hitTarget.addEventListener('pointerenter', () => showTooltip(item, index, key, point));
+      hitTarget.addEventListener('pointerleave', hideTooltip);
+      hitTarget.addEventListener('focus', () => showTooltip(item, index, key, point));
+      hitTarget.addEventListener('blur', hideTooltip);
+      chart.appendChild(hitTarget);
     });
   };
 
@@ -63,7 +104,7 @@
       drawChart(tab.dataset.observabilityTab);
     });
   });
-  drawChart('traces');
+  drawChart('logs');
 
   const modalContent = document.getElementById('observability-request-content');
   const modalTitle = document.getElementById('observability-request-title');
