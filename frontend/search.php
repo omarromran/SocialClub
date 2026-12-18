@@ -58,7 +58,7 @@ if ($term !== '') {
     <link rel="stylesheet" href="assets/css/tokens.css?v=3">
     <link rel="stylesheet" href="assets/css/base.css?v=3">
     <link rel="stylesheet" href="assets/css/components.css?v=4">
-    <link rel="stylesheet" href="assets/css/layout.css?v=3"><link rel="stylesheet" href="assets/css/media-posts.css">
+    <link rel="stylesheet" href="assets/css/layout.css?v=4"><link rel="stylesheet" href="assets/css/media-posts.css">
     <link rel="stylesheet" href="assets/css/search.css?v=3">
     <title>Search · The Social Club</title>
 </head>
@@ -120,14 +120,14 @@ if ($term !== '') {
                                         </a>
                                         <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
                                     </header>
-                                    <div class="post-card__content-link"><span class="post-card__genre"><?= e(genreLabel($post['genre'] ?? 'general')) ?></span><p class="post-card__content"><?= renderLinkifiedText($post['content']) ?></p></div>
+                                    <div class="post-card__content-link"><?php if (normalizeGenre($post['genre'] ?? 'general') !== 'general'): ?><span class="post-card__genre"><?= e(genreLabel($post['genre'] ?? 'general')) ?></span><?php endif; ?><p class="post-card__content"><?= renderLinkifiedText($post['content']) ?></p></div>
                                     <?= renderPostMedia($post) ?>
                                     <div class="post-card__actions">
                                         <?= renderReportForm('post', (int) $post['id'], 'search.php?q=' . rawurlencode($term)) ?>
                                         <form method="post" action="post-actions.php">
                                             <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                                             <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
-                                            <input type="hidden" name="action" value="like">
+                                            <input type="hidden" name="post_action" value="like">
                                             <button class="post-icon-button<?= $post['liked'] ? ' is-liked' : '' ?>" type="submit" aria-label="<?= $post['liked'] ? 'Unlike' : 'Like' ?>" title="<?= $post['liked'] ? 'Unlike' : 'Like' ?>">
                                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.4-8.8 10.2-8.8 10.2S3.2 14.1 3.2 8.7A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.6Z"/></svg><span><?= (int) $post['like_count'] ?></span>
                                             </button>
@@ -135,14 +135,14 @@ if ($term !== '') {
                                         <button class="post-icon-button comment-toggle" type="button" aria-controls="comments-<?= (int) $post['id'] ?>" aria-expanded="false" aria-label="View comments" title="View comments">
                                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.2-.6L4 20l1.6-3.7A7.2 7.2 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z"/></svg><span><?= (int) $post['comment_count'] ?></span>
                                         </button>
-                                        <a class="post-icon-button" href="messages.php?share_post=<?= (int) $post['id'] ?>" aria-label="Share to messages" title="Share to messages">
+                                    <button class="post-icon-button share-trigger" type="button" data-share-post-id="<?= (int) $post['id'] ?>" aria-label="Share post" title="Share post">
                                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.4-7.4L3 10.2 21 3Z"/><path d="m10.4 13.6 4.4-4.4"/></svg><span><?= (int) $post['share_count'] ?></span>
-                                        </a>
+                                    </button>
                                         <?php if (canDeletePost($post, $user)): ?><?= renderDeletePostForm((int) $post['id'], 'search.php?q=' . rawurlencode($term)) ?><?php endif; ?>
                                     </div>
                                     <div class="post-card__comments" id="comments-<?= (int) $post['id'] ?>" hidden>
                                         <?php foreach ($comments as $comment): ?><p><strong><?= e($comment['username']) ?></strong>: <?= renderLinkifiedText($comment['content']) ?></p><?= renderReportForm('comment', (int) $comment['id'], 'search.php?q=' . rawurlencode($term)) ?><?php endforeach; ?>
-                                        <form method="post" action="post-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>"><input type="hidden" name="action" value="comment"><label class="field">Add a comment<input name="comment" maxlength="500" required></label><button class="btn" type="submit">Comment</button></form>
+                                        <form method="post" action="post-actions.php"><input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>"><input type="hidden" name="post_action" value="comment"><label class="field">Add a comment<input name="comment" maxlength="500" required></label><button class="btn" type="submit">Comment</button></form>
                                     </div>
                                 </article>
                             <?php endforeach; ?>
@@ -154,6 +154,6 @@ if ($term !== '') {
             </div>
         </main>
     </div>
-    <script src="theme.js"></script><script src="post-interactions.js?v=2"></script>
+    <script src="theme.js"></script><script src="post-interactions.js?v=4"></script><script src="share.js?v=1"></script>
 </body>
 </html>

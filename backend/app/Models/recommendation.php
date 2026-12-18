@@ -3,7 +3,8 @@
 
 function availableGenres(): array
 {
-    return ['general' => 'General', 'news' => 'News', 'technology' => 'Technology', 'sports' => 'Sports', 'food' => 'Food', 'travel' => 'Travel', 'music' => 'Music', 'gaming' => 'Gaming', 'movies' => 'Movies', 'fashion' => 'Fashion', 'business' => 'Business', 'fitness' => 'Fitness'];
+    // Keep legacy `general` rows valid in storage without exposing that category.
+    return ['news' => 'News', 'technology' => 'Technology', 'sports' => 'Sports', 'food' => 'Food', 'travel' => 'Travel', 'music' => 'Music', 'gaming' => 'Gaming', 'movies' => 'Movies', 'fashion' => 'Fashion', 'business' => 'Business', 'fitness' => 'Fitness'];
 }
 
 function normalizeGenre(?string $genre): string
@@ -20,6 +21,7 @@ function genreLabel(?string $genre): string
 function renderGenreControl(array $post, array $user, string $returnTo): string
 {
     $genre = normalizeGenre($post['genre'] ?? 'general');
+    if ($genre === 'general') return '';
     $postId = (int) ($post['id'] ?? 0);
     if ($postId <= 0 || (int) ($post['user_id'] ?? 0) !== (int) ($user['id'] ?? 0)) {
         return '<span class="post-card__genre">' . e(genreLabel($genre)) . '</span>';
@@ -30,7 +32,7 @@ function renderGenreControl(array $post, array $user, string $returnTo): string
         $options .= '<option value="' . e($key) . '"' . $selected . '>' . e($label) . '</option>';
     }
     return '<button class="post-card__genre post-genre-trigger" type="button" data-genre-modal="genre-modal-' . $postId . '" aria-haspopup="dialog">' . e(genreLabel($genre)) . '</button>'
-        . '<dialog class="post-genre-modal" id="genre-modal-' . $postId . '"><form method="post" action="post-actions.php"><input type="hidden" name="csrf" value="' . e(csrfToken()) . '"><input type="hidden" name="post_id" value="' . $postId . '"><input type="hidden" name="action" value="update_genre"><input type="hidden" name="return_to" value="' . e($returnTo) . '"><h2>Choose a label</h2><label class="field">Post label<select name="genre">' . $options . '</select></label><div class="post-genre-modal__actions"><button class="btn btn--outline" type="button" data-genre-modal-close>Cancel</button><button class="btn" type="submit">Save</button></div></form></dialog>';
+        . '<dialog class="post-genre-modal" id="genre-modal-' . $postId . '"><form method="post" action="post-actions.php"><input type="hidden" name="csrf" value="' . e(csrfToken()) . '"><input type="hidden" name="post_id" value="' . $postId . '"><input type="hidden" name="post_action" value="update_genre"><input type="hidden" name="return_to" value="' . e($returnTo) . '"><h2>Choose a label</h2><label class="field">Post label<select name="genre">' . $options . '</select></label><div class="post-genre-modal__actions"><button class="btn btn--outline" type="button" data-genre-modal-close>Cancel</button><button class="btn" type="submit">Save</button></div></form></dialog>';
 }
 
 function inferGenre(string $text): string
@@ -119,7 +121,6 @@ WHERE p.is_hidden=0 AND p.is_removed=0 AND u.status='active' AND p.user_id<>?
  AND (p.created_at >= DATE_SUB(NOW(), INTERVAL 14 DAY) OR (SELECT COUNT(*) FROM posts cp JOIN users cu2 ON cu2.id=cp.user_id WHERE cp.is_removed=0 AND cp.is_hidden=0 AND cu2.status='active' AND cp.created_at>=DATE_SUB(NOW(),INTERVAL 14 DAY)) < 40)
  AND u.role='user' AND (u.is_private=0 OR EXISTS(SELECT 1 FROM follows pv WHERE pv.follower_id=? AND pv.following_id=u.id AND pv.status='accepted'))
  AND NOT EXISTS(SELECT 1 FROM hidden_posts hp WHERE hp.user_id=? AND hp.post_id=p.id)
- AND NOT EXISTS(SELECT 1 FROM comments uc WHERE uc.user_id=? AND uc.post_id=p.id AND uc.is_removed=0)
 ORDER BY (LOG(1+((SELECT COUNT(*) FROM likes l2 WHERE l2.post_id=p.id)+2*(SELECT COUNT(*) FROM comments c2 WHERE c2.post_id=p.id AND c2.is_removed=0)+3*(SELECT COUNT(*) FROM shares s2 WHERE s2.post_id=p.id)))*3 + 4*interest_match + 5*genre_match + 3*from_followed_author + 2*friend_of_friend_author + 1.5*new_post_boost - .15*age_hours) DESC, p.id DESC
 LIMIT ? OFFSET ?
 SQL;

@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf($_POST['csrf'] ?? null)
 }
 
 $postId = filter_var($_POST['post_id'] ?? null, FILTER_VALIDATE_INT);
-$action = $_POST['action'] ?? '';
+$action = $_POST['post_action'] ?? ($_POST['action'] ?? '');
 if (!$postId || !in_array($action, ['like', 'comment', 'share', 'update_genre', 'delete'], true)) {
     http_response_code(400);
     exit('Invalid post action.');
@@ -163,6 +163,22 @@ if ($action === 'delete') {
 }
 
 $returnTo = trim((string) ($_POST['return_to'] ?? ''));
+if (in_array($action, ['like', 'comment'], true) && str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
+    $likeState = $db->prepare('SELECT EXISTS(SELECT 1 FROM likes WHERE user_id = ? AND post_id = ?)');
+    $likeState->execute([$user['id'], $postId]);
+    $likeCount = $db->prepare('SELECT COUNT(*) FROM likes WHERE post_id = ?');
+    $likeCount->execute([$postId]);
+    $commentCount = $db->prepare('SELECT COUNT(*) FROM comments WHERE post_id = ? AND is_removed = 0');
+    $commentCount->execute([$postId]);
+    jsonResponse([
+        'ok' => true,
+        'action' => $action,
+        'liked' => (bool) $likeState->fetchColumn(),
+        'like_count' => (int) $likeCount->fetchColumn(),
+        'comment_count' => (int) $commentCount->fetchColumn(),
+        'username' => (string) $user['username'],
+    ]);
+}
 if (isSafePostReturnTarget($returnTo, $action)) {
     redirect($returnTo);
 }

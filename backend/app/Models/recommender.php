@@ -133,12 +133,14 @@ function getRecommendedFeed(int $userId, int $page, int $perPage = 20): array
 {
     $page = max(1, $page); $perPage = min(50, max(1, $perPage));
     $db = getDB(); $q = $db->prepare('SELECT vector, interaction_count FROM user_persona WHERE user_id = ?'); $q->execute([$userId]); $personaRow = $q->fetch();
-    $cold = (int) ($personaRow['interaction_count'] ?? 0) < 5;
+    $interactionCount = max(0, (int) ($personaRow['interaction_count'] ?? 0));
+    $cold = $interactionCount < 5;
     $safeUserId = (int) $userId;
     $preferredGenres = topUserGenres($userId, 3);
     $sql = 'SELECT p.id,p.user_id,p.content,p.genre,p.created_at,p.media_url,p.media_type,p.media_mime,p.media_alt,p.link_url,p.link_title,p.link_domain,u.username,u.avatar,pv.vector,
         (SELECT COUNT(*) FROM likes l WHERE l.post_id=p.id) like_count,(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.is_removed=0) comment_count,(SELECT COUNT(*) FROM shares s WHERE s.post_id=p.id) share_count,
          EXISTS(SELECT 1 FROM likes own_l WHERE own_l.post_id=p.id AND own_l.user_id=' . $safeUserId . ') liked,
+         EXISTS(SELECT 1 FROM likes own_l WHERE own_l.post_id=p.id AND own_l.user_id=' . $safeUserId . ' UNION SELECT 1 FROM comments own_c WHERE own_c.post_id=p.id AND own_c.user_id=' . $safeUserId . ' AND own_c.is_removed=0) own_interaction,
          EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=' . $safeUserId . ' AND f.following_id=p.user_id AND f.status="accepted") followed,
          COALESCE((SELECT GREATEST(0, gs.score) / GREATEST(1, (SELECT MAX(GREATEST(0, gs2.score)) FROM user_genre_scores gs2 WHERE gs2.user_id=' . $safeUserId . ')) FROM user_genre_scores gs WHERE gs.user_id=' . $safeUserId . ' AND gs.genre=p.genre), 0) genre_affinity,
          (UNIX_TIMESTAMP(NOW()) - UNIX_TIMESTAMP(p.created_at)) < 86400 AS is_new
@@ -155,8 +157,16 @@ function getRecommendedFeed(int $userId, int $page, int $perPage = 20): array
            SELECT post_id FROM (
              SELECT rp.id AS post_id FROM posts rp WHERE rp.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) ORDER BY rp.created_at DESC, rp.id DESC LIMIT 200
            ) recent_candidates
+           UNION
+           SELECT post_id FROM likes WHERE user_id=' . $safeUserId . '
+           UNION
+           SELECT post_id FROM comments WHERE user_id=' . $safeUserId . ' AND is_removed=0
          ) candidates ON candidates.post_id=p.id
-         WHERE ' . recommenderVisibilitySql($userId) . ' AND p.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) LIMIT 650';
+         WHERE ' . recommenderVisibilitySql($userId) . '
+           AND (p.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+                OR EXISTS (SELECT 1 FROM likes keep_like WHERE keep_like.user_id=' . $safeUserId . ' AND keep_like.post_id=p.id)
+                OR EXISTS (SELECT 1 FROM comments keep_comment WHERE keep_comment.user_id=' . $safeUserId . ' AND keep_comment.post_id=p.id AND keep_comment.is_removed=0))
+         LIMIT 650';
      $q = $db->prepare($sql); $q->execute(); $rows = $q->fetchAll();
     $persona = json_decode((string) ($personaRow['vector'] ?? '{}'), true) ?: [];
     foreach ($rows as &$row) {
@@ -175,14 +185,33 @@ function getRecommendedFeed(int $userId, int $page, int $perPage = 20): array
         // the genre they interact with most rise quickly without creating a genre-only feed.
         $row['similarity'] = min(1.0, $similarity + 0.55 * $genreAffinity + $followBoost);
         $row['ranking_score'] = $cold
-            ? (0.40 * $row['similarity'] + 0.35 * $freshness + 0.25 * $engagement)
-            : (0.62 * $row['similarity'] + 0.18 * $freshness + 0.20 * $engagement);
+            ? (0.40 * $row['similarity'] + 0.35 * $freshness + 0.25 * $engagement + 0.35 * (int) $row['own_interaction'])
+            : (0.62 * $row['similarity'] + 0.18 * $freshness + 0.20 * $engagement + 0.35 * (int) $row['own_interaction']);
         if ($row['similarity'] >= 0.25) { $row['bucket'] = 'LIKED'; $row['reason'] = 'Matches your interests'; }
         elseif ($row['similarity'] >= 0.05) { $row['bucket'] = 'SIMILAR_LESS'; $row['reason'] = 'Related to what you like'; }
         else { $row['bucket'] = $cold ? 'TRENDING' : 'EXPLORE'; $row['reason'] = $cold ? 'Popular right now' : 'Something new for you'; }
     }
     unset($row);
     usort($rows, 'recommenderSort');
+
+    // Cold-start members get a broad, repeatable-but-changing mix rather than a
+    // feed dominated by one genre. This gives the persona useful signal fast.
+    if ($cold && count($rows) > 1) {
+        mt_srand($userId + (int)date('Ymd'));
+        $byGenre = [];
+        foreach ($rows as $row) $byGenre[(string)($row['genre'] ?? 'general')][] = $row;
+        foreach ($byGenre as &$genreRows) shuffle($genreRows);
+        unset($genreRows);
+        $mixed = [];
+        while ($byGenre) {
+            foreach (array_keys($byGenre) as $genre) {
+                if (!$byGenre[$genre]) { unset($byGenre[$genre]); continue; }
+                $mixed[] = array_shift($byGenre[$genre]);
+                if (!$byGenre[$genre]) unset($byGenre[$genre]);
+            }
+        }
+        $rows = $mixed;
+    }
 
     // Avoid a single author monopolizing the first page while preserving rank as much as possible.
     $ordered = []; $deferred = []; $authorCounts = [];
@@ -193,9 +222,11 @@ function getRecommendedFeed(int $userId, int $page, int $perPage = 20): array
     }
     $rankedRows = array_merge($ordered, $deferred);
     if ($preferredGenres && count($rankedRows) > 1) {
-        // Stable daily randomness keeps pagination consistent. Every fifth slot
-        // explores outside the user's top genres; other slots prefer them.
+        // Exploration adapts with activity: new learners see more discovery,
+        // established members still get a meaningful stream of new interests.
         mt_srand($userId + (int) date('Ymd'));
+        $exploreRatio = max(.20, .42 - min(.22, $interactionCount / 180));
+        $exploreEvery = max(2, (int)round(1 / $exploreRatio));
         $preferredSet = array_fill_keys(array_column($preferredGenres, 'genre'), true);
         $preferredRows = [];
         $exploreRows = [];
@@ -208,7 +239,7 @@ function getRecommendedFeed(int $userId, int $page, int $perPage = 20): array
         $genreStreak = 0;
         while ($preferredRows || $exploreRows) {
             $position = count($mixedRows) + 1;
-            $exploreSlot = $position % 5 === 0 && $exploreRows;
+            $exploreSlot = $position % $exploreEvery === 0 && $exploreRows;
             $pool = $exploreSlot ? $exploreRows : ($preferredRows ?: $exploreRows);
             $eligible = [];
             foreach ($pool as $index => $row) {
