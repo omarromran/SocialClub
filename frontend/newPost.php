@@ -3,7 +3,7 @@ require_once __DIR__ . '/../backend/app/Models/auth.php';
 require_once __DIR__ . '/../backend/app/Models/recommendation.php';
 require_once __DIR__ . '/../backend/app/Models/recommender.php';
 $user = requireLogin(); requireFeature('posting');
-$postMessage = ''; $caption = (string) ($_POST['caption'] ?? ''); $genre = inferGenre($caption); $linkInput = trim((string) ($_POST['link_url'] ?? ''));
+$postMessage = ''; $caption = (string) ($_POST['caption'] ?? ''); $genre = normalizeGenre((string) ($_POST['genre'] ?? inferGenre($caption))); $linkInput = trim((string) ($_POST['link_url'] ?? ''));
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $caption = trim($caption); $upload = $_FILES['media'] ?? null; $savedPath = null;
     try {
@@ -49,6 +49,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <form class="page-form post-composer" id="new-post-form" method="post" action="newPost.php" enctype="multipart/form-data">
         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
         <label class="field">Caption<textarea name="caption" rows="6" maxlength="5000" placeholder="What's happening?"><?= e($caption) ?></textarea></label>
+        <label class="field">Post label<select name="genre">
+          <option value="explore"<?= $genre === 'explore' ? ' selected' : '' ?>>Explore</option>
+          <?php foreach (availableGenres() as $value => $label): ?><option value="<?= e($value) ?>"<?= $genre === $value ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+        </select><span class="field-help">Choose a label to help people understand what your post is about.</span></label>
         <label class="field">Link (optional)<input type="url" name="link_url" value="<?= e($linkInput) ?>" maxlength="2048" placeholder="https://example.com/article"></label>
         <div class="attachment-choice"><label class="chip">Add media<input type="file" name="media" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"></label></div>
         <label class="field media-alt-field" hidden>Image alt text<input name="media_alt" maxlength="255"></label>

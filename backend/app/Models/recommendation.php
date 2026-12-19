@@ -3,7 +3,7 @@
 
 function availableGenres(): array
 {
-    // Categories are internal ranking signals, never a user-facing post label.
+    // These categories are also available as user-facing post labels.
     return ['news' => 'News', 'technology' => 'Technology', 'sports' => 'Sports', 'food' => 'Food', 'travel' => 'Travel', 'music' => 'Music', 'gaming' => 'Gaming', 'movies' => 'Movies', 'fashion' => 'Fashion', 'business' => 'Business', 'fitness' => 'Fitness'];
 }
 
@@ -21,9 +21,8 @@ function genreLabel(?string $genre): string
 
 function renderGenreControl(array $post, array $user, string $returnTo): string
 {
-    // Categories are internal recommendation signals only. They are never
-    // rendered as labels on a post, keeping the feed content-first.
-    return '';
+    $label = genreLabel($post['genre'] ?? 'explore');
+    return '<span class="post-card__genre" aria-label="Post label: ' . e($label) . '">' . e($label) . '</span>';
 }
 
 function inferGenre(string $text): string
