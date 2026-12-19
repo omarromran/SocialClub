@@ -2,7 +2,7 @@ const insightsModal = document.querySelector('#admin-insights-modal');
 const insightsStatus = document.querySelector('#admin-insights-status');
 const insightsContent = document.querySelector('#admin-insights-content');
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
-const genreName = (value) => String(value || 'general').replace(/(^|_)\w/g, (part) => part.toUpperCase()).replace('_', ' ');
+const genreName = (value) => String(value || 'explore').replace(/(^|_)\w/g, (part) => part.toUpperCase()).replace('_', ' ');
 const listItems = (items, render, empty) => items.length ? items.map(render).join('') : '<li>' + empty + '</li>';
 const renderInsights = (data) => {
   const scores = listItems(data.scores, (row) => '<li class="genre-score-row"><div><span>' + escapeHtml(genreName(row.genre)) + '</span><strong>' + Number(row.score).toFixed(2) + '</strong></div><meter min="0" max="100" value="' + Math.max(0, Math.min(100, Number(row.score))) + '"></meter></li>', 'No genre scores yet.');

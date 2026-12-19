@@ -3,36 +3,27 @@
 
 function availableGenres(): array
 {
-    // Keep legacy `general` rows valid in storage without exposing that category.
+    // Categories are internal ranking signals, never a user-facing post label.
     return ['news' => 'News', 'technology' => 'Technology', 'sports' => 'Sports', 'food' => 'Food', 'travel' => 'Travel', 'music' => 'Music', 'gaming' => 'Gaming', 'movies' => 'Movies', 'fashion' => 'Fashion', 'business' => 'Business', 'fitness' => 'Fitness'];
 }
 
 function normalizeGenre(?string $genre): string
 {
     $genre = strtolower(trim((string) $genre));
-    return array_key_exists($genre, availableGenres()) ? $genre : 'general';
+    return array_key_exists($genre, availableGenres()) ? $genre : 'explore';
 }
 
 function genreLabel(?string $genre): string
 {
-    return availableGenres()[normalizeGenre($genre)];
+    $normalized = normalizeGenre($genre);
+    return availableGenres()[$normalized] ?? 'Explore';
 }
 
 function renderGenreControl(array $post, array $user, string $returnTo): string
 {
-    $genre = normalizeGenre($post['genre'] ?? 'general');
-    if ($genre === 'general') return '';
-    $postId = (int) ($post['id'] ?? 0);
-    if ($postId <= 0 || (int) ($post['user_id'] ?? 0) !== (int) ($user['id'] ?? 0)) {
-        return '<span class="post-card__genre">' . e(genreLabel($genre)) . '</span>';
-    }
-    $options = '';
-    foreach (availableGenres() as $key => $label) {
-        $selected = $key === $genre ? ' selected' : '';
-        $options .= '<option value="' . e($key) . '"' . $selected . '>' . e($label) . '</option>';
-    }
-    return '<button class="post-card__genre post-genre-trigger" type="button" data-genre-modal="genre-modal-' . $postId . '" aria-haspopup="dialog">' . e(genreLabel($genre)) . '</button>'
-        . '<dialog class="post-genre-modal" id="genre-modal-' . $postId . '"><form method="post" action="post-actions.php"><input type="hidden" name="csrf" value="' . e(csrfToken()) . '"><input type="hidden" name="post_id" value="' . $postId . '"><input type="hidden" name="post_action" value="update_genre"><input type="hidden" name="return_to" value="' . e($returnTo) . '"><h2>Choose a label</h2><label class="field">Post label<select name="genre">' . $options . '</select></label><div class="post-genre-modal__actions"><button class="btn btn--outline" type="button" data-genre-modal-close>Cancel</button><button class="btn" type="submit">Save</button></div></form></dialog>';
+    // Categories are internal recommendation signals only. They are never
+    // rendered as labels on a post, keeping the feed content-first.
+    return '';
 }
 
 function inferGenre(string $text): string
@@ -51,7 +42,7 @@ function inferGenre(string $text): string
         'business' => ['business', 'startup', 'finance', 'marketing', 'company', 'career'],
     ];
     foreach ($keywords as $genre => $words) foreach ($words as $word) if (str_contains($text, $word)) return $genre;
-    return 'general';
+    return 'explore';
 }
 
 function genreInteractionWeight(string $action): float

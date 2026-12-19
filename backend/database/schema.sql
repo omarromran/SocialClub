@@ -20,7 +20,7 @@ CREATE TABLE posts (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
   content TEXT,
-  genre VARCHAR(30) NOT NULL DEFAULT 'general',
+  genre VARCHAR(30) NOT NULL DEFAULT 'explore',
   media_url VARCHAR(255),
   media_type ENUM('image','video') NULL DEFAULT NULL,
   media_mime VARCHAR(100) NULL,
@@ -101,7 +101,7 @@ CREATE TABLE messages (
 CREATE TABLE notifications (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
-  type ENUM('like','comment','follow','follow_request','follow_accepted','request','message') NOT NULL,
+  type ENUM('like','comment','share','follow','follow_request','follow_accepted','request','message') NOT NULL,
   from_user_id INT,
   post_id INT,
   is_read TINYINT(1) DEFAULT 0,

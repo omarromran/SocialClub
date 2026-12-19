@@ -120,7 +120,7 @@ if ($term !== '') {
                                         </a>
                                         <time datetime="<?= e($post['created_at']) ?>"><?= e($post['created_at']) ?></time>
                                     </header>
-                                    <div class="post-card__content-link"><?php if (normalizeGenre($post['genre'] ?? 'general') !== 'general'): ?><span class="post-card__genre"><?= e(genreLabel($post['genre'] ?? 'general')) ?></span><?php endif; ?><p class="post-card__content"><?= renderLinkifiedText($post['content']) ?></p></div>
+                                    <div class="post-card__content-link"><p class="post-card__content"><?= renderLinkifiedText($post['content']) ?></p></div>
                                     <?= renderPostMedia($post) ?>
                                     <div class="post-card__actions">
                                         <?= renderReportForm('post', (int) $post['id'], 'search.php?q=' . rawurlencode($term)) ?>

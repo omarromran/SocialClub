@@ -62,7 +62,7 @@ $similarPosts = featureEnabled('recommendations') ? getSimilarPosts((int) $post[
               <span><strong><?= e($post['username']) ?></strong><small><?= e(date('M j, Y · H:i', strtotime($post['created_at']))) ?></small></span>
             </a>
           </header>
-          <?php if (normalizeGenre($post['genre'] ?? 'general') !== 'general'): ?><span class="post-card__genre"><?= e(genreLabel($post['genre'] ?? 'general')) ?></span><?php endif; ?><p class="single-post-card__content"><?= renderLinkifiedText($post['content']) ?></p><?= renderPostMedia($post) ?>
+          <p class="single-post-card__content"><?= renderLinkifiedText($post['content']) ?></p><?= renderPostMedia($post) ?>
           <div class="post-card__actions" aria-label="Post actions">
             <?= renderReportForm('post', (int) $post['id'], 'post.php?id=' . (int) $post['id']) ?>
             <form method="post" action="post-actions.php">

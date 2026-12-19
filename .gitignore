@@ -25,3 +25,14 @@ uploads/posts/*
 
 docs/
 The_Social_Club_SDD_Professional.docx
+
+# Documentation and exported study materials
+*.md
+*.markdown
+*.txt
+*.doc
+*.docx
+*.pdf
+*.ppt
+*.pptx
+tmp/

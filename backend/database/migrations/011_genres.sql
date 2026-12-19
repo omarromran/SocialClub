@@ -10,5 +10,5 @@ CREATE TABLE IF NOT EXISTS user_genre_scores (
   CONSTRAINT fk_genre_score_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-UPDATE posts SET genre = 'general' WHERE genre IS NULL OR genre = '';
-ALTER TABLE posts MODIFY genre VARCHAR(30) NOT NULL DEFAULT 'general';
+UPDATE posts SET genre = 'explore' WHERE genre IS NULL OR genre = '' OR genre = 'general';
+ALTER TABLE posts MODIFY genre VARCHAR(30) NOT NULL DEFAULT 'explore';

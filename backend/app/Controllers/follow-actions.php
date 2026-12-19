@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../Models/auth.php';
 require_once __DIR__ . '/../Models/recommendation.php';
+require_once __DIR__ . '/../Models/recommender.php';
 $user = requireLogin();
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verifyCsrf($_POST['csrf'] ?? null)) { http_response_code(403); exit('Invalid request.'); }
 requireFeature('follow');
@@ -20,7 +21,11 @@ try {
         if (!$existing->fetch()) {
             $status = (int) $target['is_private'] ? 'pending' : 'accepted';
             $insert = $db->prepare('INSERT INTO follows (follower_id, following_id, status) VALUES (?, ?, ?)'); $insert->execute([$user['id'], $targetId, $status]);
-            if ($status === 'accepted') { $topicQuery=$db->prepare('SELECT topic FROM post_topics pt JOIN posts p ON p.id=pt.post_id WHERE p.user_id=? GROUP BY topic ORDER BY COUNT(*) DESC LIMIT 8'); $topicQuery->execute([$targetId]); updateInterest((int)$user['id'], array_column($topicQuery->fetchAll(), 'topic'), 2); }
+            if ($status === 'accepted') {
+                $topicQuery=$db->prepare('SELECT topic FROM post_topics pt JOIN posts p ON p.id=pt.post_id WHERE p.user_id=? GROUP BY topic ORDER BY COUNT(*) DESC LIMIT 8');
+                $topicQuery->execute([$targetId]);
+                updateInterest((int)$user['id'], array_column($topicQuery->fetchAll(), 'topic'), 2);
+            }
             $notification = $db->prepare('INSERT INTO notifications (user_id, type, from_user_id) VALUES (?, ?, ?)'); $notification->execute([$targetId, $status === 'pending' ? 'follow_request' : 'follow', $user['id']]);
         }
     } elseif ($action === 'unfollow') {
@@ -39,6 +44,16 @@ try {
     }
     $db->commit();
 } catch (Throwable $error) { if ($db->inTransaction()) $db->rollBack(); $fail('Unable to update follow status.', 500); }
+$followed = $action === 'follow' && (($status ?? '') === 'accepted');
+if ($followed) {
+    // Following is a meaningful signal too: gently seed the persona from the
+    // followed account without allowing one follow to dominate the feed.
+    $recentPosts = $db->prepare('SELECT id FROM posts WHERE user_id=? AND is_removed=0 ORDER BY created_at DESC LIMIT 5');
+    $recentPosts->execute([$targetId]);
+    foreach ($recentPosts->fetchAll(PDO::FETCH_COLUMN) as $recentPostId) {
+        try { updatePersona((int)$user['id'], (int)$recentPostId, .35); } catch (Throwable $error) { error_log('Follow recommendation hook: ' . $error->getMessage()); }
+    }
+}
 $state = getFollowState((int) $user['id'], (int) $targetId);
 if ($ajax) jsonResponse(['ok' => true, 'state' => $state]);
 redirect('profile.php?user=' . rawurlencode($target['username'] ?? $user['username']));

@@ -161,9 +161,16 @@ function getRecommendedFeed(int $userId, int $page, int $perPage = 20): array
            SELECT post_id FROM likes WHERE user_id=' . $safeUserId . '
            UNION
            SELECT post_id FROM comments WHERE user_id=' . $safeUserId . ' AND is_removed=0
+           UNION
+           SELECT random_candidates.post_id FROM (
+             SELECT rp.id AS post_id FROM posts rp
+             WHERE rp.is_hidden=0 AND rp.is_removed=0
+             ORDER BY RAND()
+             LIMIT 250
+           ) random_candidates
          ) candidates ON candidates.post_id=p.id
          WHERE ' . recommenderVisibilitySql($userId) . '
-           AND (p.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+           AND (p.created_at >= DATE_SUB(NOW(), INTERVAL ' . ($cold ? '90' : '30') . ' DAY)
                 OR EXISTS (SELECT 1 FROM likes keep_like WHERE keep_like.user_id=' . $safeUserId . ' AND keep_like.post_id=p.id)
                 OR EXISTS (SELECT 1 FROM comments keep_comment WHERE keep_comment.user_id=' . $safeUserId . ' AND keep_comment.post_id=p.id AND keep_comment.is_removed=0))
          LIMIT 650';
@@ -199,7 +206,7 @@ function getRecommendedFeed(int $userId, int $page, int $perPage = 20): array
     if ($cold && count($rows) > 1) {
         mt_srand($userId + (int)date('Ymd'));
         $byGenre = [];
-        foreach ($rows as $row) $byGenre[(string)($row['genre'] ?? 'general')][] = $row;
+        foreach ($rows as $row) $byGenre[(string)($row['genre'] ?? 'explore')][] = $row;
         foreach ($byGenre as &$genreRows) shuffle($genreRows);
         unset($genreRows);
         $mixed = [];
@@ -225,13 +232,15 @@ function getRecommendedFeed(int $userId, int $page, int $perPage = 20): array
         // Exploration adapts with activity: new learners see more discovery,
         // established members still get a meaningful stream of new interests.
         mt_srand($userId + (int) date('Ymd'));
-        $exploreRatio = max(.20, .42 - min(.22, $interactionCount / 180));
+        // Discovery starts near half the feed and gradually settles at a
+        // durable 20% floor, so the model can keep learning new interests.
+        $exploreRatio = max(.20, .55 - min(.35, $interactionCount / 100));
         $exploreEvery = max(2, (int)round(1 / $exploreRatio));
         $preferredSet = array_fill_keys(array_column($preferredGenres, 'genre'), true);
         $preferredRows = [];
         $exploreRows = [];
         foreach ($rankedRows as $row) {
-            if (isset($preferredSet[(string) ($row['genre'] ?? 'general')])) $preferredRows[] = $row;
+            if (isset($preferredSet[(string) ($row['genre'] ?? 'explore')])) $preferredRows[] = $row;
             else $exploreRows[] = $row;
         }
         $mixedRows = [];
@@ -243,7 +252,7 @@ function getRecommendedFeed(int $userId, int $page, int $perPage = 20): array
             $pool = $exploreSlot ? $exploreRows : ($preferredRows ?: $exploreRows);
             $eligible = [];
             foreach ($pool as $index => $row) {
-                $genre = (string) ($row['genre'] ?? 'general');
+                $genre = (string) ($row['genre'] ?? 'explore');
                 if ($genreStreak < 2 || $genre !== $lastGenre) $eligible[] = $index;
             }
             if (!$eligible) {
@@ -252,7 +261,7 @@ function getRecommendedFeed(int $userId, int $page, int $perPage = 20): array
             }
             $selectedIndex = $eligible[array_rand($eligible)];
             $selected = $pool[$selectedIndex];
-            $selectedGenre = (string) ($selected['genre'] ?? 'general');
+            $selectedGenre = (string) ($selected['genre'] ?? 'explore');
             $mixedRows[] = $selected;
             if ($exploreSlot || !$preferredRows) array_splice($exploreRows, $selectedIndex, 1);
             else array_splice($preferredRows, $selectedIndex, 1);

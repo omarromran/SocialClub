@@ -21,6 +21,10 @@ foreach ($recipients as $recipient) {
     $insertMessage->execute([$user['id'], $recipient, $message]);
     $insertShare->execute([$user['id'], $postId]);
 }
+if ((int)$post['user_id'] !== (int)$user['id']) {
+    $notification = $db->prepare('INSERT INTO notifications (user_id, type, from_user_id, post_id) VALUES (?, "share", ?, ?)');
+    $notification->execute([$post['user_id'], $user['id'], $postId]);
+}
 updateInterest((int)$user['id'], postTopics($postId), 4); updateGenreScore((int)$user['id'], $post['genre'] ?? null, genreInteractionWeight('share'));
 try { updatePersona((int)$user['id'], $postId, 4); } catch (Throwable $e) { error_log('Share recommendation hook: ' . $e->getMessage()); }
 jsonResponse(['ok' => true]);

@@ -44,7 +44,7 @@ $suggestions = featureEnabled('recommendations') ? getSuggestedUsers((int)$user[
     <main class="app-main"><div class="app-main__content">
       <section class="feed" aria-labelledby="page-title">
         <header class="feed-header">
-          <p class="eyebrow">Your community</p><h1 id="page-title">Home</h1>
+          <p class="eyebrow">A little familiar, a little unexpected</p><h1 id="page-title">For you</h1>
           <a class="icon-button" href="settings.php" aria-label="Open settings">⚙</a>
         </header>
         <?php if ($coldStart): ?><p class="feed-notice" role="status">Like and follow to personalize your feed.</p><?php endif; ?>
@@ -119,7 +119,7 @@ $suggestions = featureEnabled('recommendations') ? getSuggestedUsers((int)$user[
           <form method="post" action="share-actions.php" id="share-form">
             <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>"><input type="hidden" name="post_id" id="share-post-id" value="">
             <header class="share-modal__header"><div><p class="eyebrow">Send privately</p><h2 id="share-modal-title">Share this post</h2></div><button type="button" class="icon-button" data-share-close aria-label="Close share dialog">×</button></header>
-            <label class="field">Search people<input type="search" id="share-search" placeholder="Search by username" autocomplete="off"></label>
+            <label class="field">Search people<input type="search" id="share-search" placeholder="Search by username or name" autocomplete="off"></label>
             <div class="share-targets" id="share-targets" aria-live="polite"><p class="share-empty">Loading people…</p></div><p class="share-status" id="share-status" role="status"></p>
             <footer class="share-modal__actions"><button type="button" class="btn btn--outline" data-share-close>Cancel</button><button type="submit" class="btn" id="share-submit" disabled>Share post</button></footer>
           </form>

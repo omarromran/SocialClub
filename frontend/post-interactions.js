@@ -2,15 +2,19 @@ document.querySelectorAll('.comment-toggle').forEach((button) => {
   button.addEventListener('click', () => {
     const comments = document.getElementById(button.getAttribute('aria-controls'));
     if (!comments) return;
-    const scrollY = window.scrollY;
     const open = !comments.hidden;
+    const card = button.closest('.post-card');
+    const beforeTop = card?.getBoundingClientRect().top ?? 0;
     comments.hidden = open;
     button.setAttribute('aria-expanded', String(!open));
     button.setAttribute('aria-label', open ? 'View comments' : 'Hide comments');
     button.setAttribute('title', open ? 'View comments' : 'Hide comments');
-    // Toggling an in-flow panel must not steal the user's reading position.
-    window.scrollTo({ top: scrollY, behavior: 'instant' });
-    if (!open) window.requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: 'instant' }));
+    // Preserve the card's viewport position while the in-flow panel changes
+    // height, so opening comments never throws the reader to the top.
+    window.requestAnimationFrame(() => {
+      const afterTop = card?.getBoundingClientRect().top ?? beforeTop;
+      window.scrollBy(0, afterTop - beforeTop);
+    });
   });
 });
 

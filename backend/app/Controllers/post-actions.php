@@ -83,7 +83,7 @@ if ($action === 'update_genre') {
         http_response_code(403);
         exit('Only the post owner can change its label.');
     }
-    $genre = normalizeGenre($_POST['genre'] ?? 'general');
+    $genre = normalizeGenre($_POST['genre'] ?? 'explore');
     $update = $db->prepare('UPDATE posts SET genre = ? WHERE id = ? AND user_id = ?');
     $update->execute([$genre, $postId, $user['id']]);
     $returnTo = trim((string) ($_POST['return_to'] ?? ''));

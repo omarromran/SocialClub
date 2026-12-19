@@ -222,7 +222,7 @@ body:has(#users:target) .admin-nav a[href="#users"], body:has(#genre-scores:targ
 .observability-header .lede { max-width: 680px; margin: 0; }
 .observability-live { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; padding: 7px 11px; border: 1px solid color-mix(in srgb, var(--semantic-success) 36%, var(--border)); border-radius: 999px; color: var(--semantic-success); font-size: var(--text-sm); font-weight: var(--weight-bold); }
 .observability-live i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 14%, transparent); }
-.observability-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 24px 0 16px; padding: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.observability-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 24px 0 16px; padding: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
 .observability-tab { display: grid; gap: 5px; min-width: 0; padding: 14px 16px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text-secondary); text-align: start; font: inherit; cursor: pointer; transition: background var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease), transform var(--dur-fast) var(--ease); }
 .observability-tab:hover { color: var(--text); transform: translateY(-1px); }
 .observability-tab:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
@@ -240,14 +240,11 @@ body:has(#users:target) .admin-nav a[href="#users"], body:has(#genre-scores:targ
 .observability-chart-grid, .observability-grid-line { stroke: var(--border); stroke-dasharray: 3 6; stroke-width: 1; }
 .observability-chart-crosshair { stroke: var(--accent); stroke-dasharray: 3 4; stroke-width: 1; opacity: .45; pointer-events: none; }
 .observability-chart-line { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; }
-.observability-chart-line--logs { stroke: var(--semantic-success); }
 .observability-chart-line--metrics { stroke: var(--accent); }
 .observability-chart-line--latency { stroke: var(--semantic-warning); }
 .observability-chart-area { fill: var(--accent-subtle); opacity: .6; }
-.observability-chart-area--logs { fill: color-mix(in srgb, var(--semantic-success) 15%, transparent); }
 .observability-chart-area--latency { fill: color-mix(in srgb, var(--semantic-warning) 15%, transparent); }
 .observability-chart-dot { fill: var(--bg); stroke: var(--accent); stroke-width: 3; }
-.observability-chart-dot--logs { stroke: var(--semantic-success); }
 .observability-chart-dot--latency { stroke: var(--semantic-warning); }
 .observability-chart-hit-target { fill: transparent; cursor: crosshair; outline: none; }
 .observability-chart-hit-target:focus-visible { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 3 3; }

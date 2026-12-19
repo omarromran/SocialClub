@@ -11,9 +11,8 @@
   const chartData = JSON.parse(chartDataNode.textContent || '{}');
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[char]);
   const tabMeta = {
-    traces: { kicker: 'Request activity', title: 'Trace volume', summary: 'requests captured' },
-    logs: { kicker: 'Structured events', title: 'Log volume', summary: 'events captured' },
-    metrics: { kicker: 'Gateway signal', title: 'Metric volume', summary: 'samples captured' },
+    traces: { kicker: 'Request activity', title: 'Request volume', summary: 'requests captured' },
+    metrics: { kicker: 'Gateway signal', title: 'Request volume', summary: 'samples captured' },
     latency: { kicker: 'Performance signal', title: 'Request latency', summary: 'milliseconds per request' },
   };
 
@@ -104,7 +103,7 @@
       drawChart(tab.dataset.observabilityTab);
     });
   });
-  drawChart('logs');
+  drawChart('metrics');
 
   const modalContent = document.getElementById('observability-request-content');
   const modalTitle = document.getElementById('observability-request-title');

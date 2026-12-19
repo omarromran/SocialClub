@@ -3,7 +3,7 @@ const legacyThemeMap = { 'sleek-dark': 'dark', 'forest-crimson': 'dark', 'mocha-
 const savedTheme = localStorage.getItem('socialclub-theme');
 const prefersDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
 const migratedTheme = savedTheme === 'system' ? (prefersDark ? 'dark' : 'light') : legacyThemeMap[savedTheme];
-const initialTheme = themes.includes(savedTheme) ? savedTheme : (migratedTheme || 'light');
+const initialTheme = themes.includes(savedTheme) ? savedTheme : (migratedTheme || 'dark');
 
 const applyTheme = (theme, persist = true) => {
   if (!themes.includes(theme)) return;
@@ -26,6 +26,7 @@ if (savedTheme && savedTheme !== initialTheme) localStorage.setItem('socialclub-
 applyTheme(initialTheme, false);
 document.querySelectorAll('[data-theme-choice]').forEach((choice) => choice.addEventListener('click', () => applyTheme(choice.dataset.themeChoice)));
 document.querySelectorAll('[data-theme-toggle]').forEach((button) => button.addEventListener('click', () => {
-  const current = document.documentElement.dataset.themeMode || 'light';
-  applyTheme(themes[(themes.indexOf(current) + 1) % themes.length]);
+  const current = document.documentElement.dataset.themeMode;
+  const next = current === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
 }));
